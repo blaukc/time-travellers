@@ -1,16 +1,26 @@
 use macroquad::prelude::*;
 
+mod handlers;
+mod models;
+
+const INITIAL_STATE: models::game_state::State = models::game_state::State::Game;
+
 #[macroquad::main("Time Travellers")]
 async fn main() {
+    let mut game_state = models::game_state::GameState {
+        state: INITIAL_STATE,
+    };
+
     loop {
-        clear_background(RED);
-
-        draw_line(40.0, 40.0, 100.0, 200.0, 15.0, BLUE);
-        draw_rectangle(screen_width() / 2.0 - 60.0, 100.0, 120.0, 60.0, GREEN);
-
-        draw_text("Hello, Macroquad!", 20.0, 20.0, 30.0, DARKGRAY);
+        match game_state.state {
+            models::game_state::State::Menu => {
+                handlers::menu::handle(&mut game_state);
+            }
+            models::game_state::State::Game => {
+                handlers::game::handle(&mut game_state);
+            }
+        }
 
         next_frame().await
     }
 }
-  

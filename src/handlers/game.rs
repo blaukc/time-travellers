@@ -2,6 +2,10 @@ use macroquad::prelude::*;
 
 use crate::models;
 
-pub fn handle(game_state: &mut models::game_state::GameState) {
+fn draw() {
     clear_background(DARKGRAY);
+}
+
+pub fn handle(game_state: &mut models::state::State) {
+    draw();
 }

@@ -1,6 +1,6 @@
 use macroquad::{
     color::YELLOW,
-    input::{KeyCode, is_key_pressed},
+    input::{KeyCode, is_key_down},
     math::{Vec2, vec2},
     shapes::draw_circle,
 };
@@ -14,12 +14,14 @@ pub struct Entity {
 
 pub struct Player {
     pub base: Entity,
+    pub target_coord: Option<(f32, f32)>,
 }
 
 impl Player {
     pub fn new() -> Self {
         Self {
             base: Entity { x: 0.0, y: 0.0 },
+            target_coord: Some((0.0, 0.0)),
         }
     }
 
@@ -35,18 +37,41 @@ impl Drawable for Player {
 }
 
 impl Updatable for Player {
-    fn update(&mut self, _: f32) {
-        if is_key_pressed(KeyCode::Right) || is_key_pressed(KeyCode::D) {
-            self.base.x += 1.0;
+    fn update(&mut self, dt: f32) {
+        let speed = 5.0;
+
+        if self.target_coord.is_none() {
+            let mut target_x = self.base.x;
+            let mut target_y = self.base.y;
+
+            if is_key_down(KeyCode::Right) || is_key_down(KeyCode::D) {
+                target_x += 1.0;
+            } else if is_key_down(KeyCode::Left) || is_key_down(KeyCode::A) {
+                target_x -= 1.0;
+            } else if is_key_down(KeyCode::Down) || is_key_down(KeyCode::S) {
+                target_y += 1.0;
+            } else if is_key_down(KeyCode::Up) || is_key_down(KeyCode::W) {
+                target_y -= 1.0;
+            }
+
+            self.target_coord = Some((target_x, target_y));
         }
-        if is_key_pressed(KeyCode::Left) || is_key_pressed(KeyCode::A) {
-            self.base.x -= 1.0;
-        }
-        if is_key_pressed(KeyCode::Down) || is_key_pressed(KeyCode::S) {
-            self.base.y += 1.0;
-        }
-        if is_key_pressed(KeyCode::Up) || is_key_pressed(KeyCode::W) {
-            self.base.y -= 1.0;
+
+        if let Some((tx, ty)) = self.target_coord {
+            let diff_x = tx - self.base.x;
+            let diff_y = ty - self.base.y;
+
+            if diff_x.abs() > 0.001 {
+                self.base.x += diff_x.signum() * (speed * dt).min(diff_x.abs());
+            } else if diff_y.abs() > 0.001 {
+                self.base.y += diff_y.signum() * (speed * dt).min(diff_y.abs());
+            }
+
+            if (tx - self.base.x).abs() <= 0.001 && (ty - self.base.y).abs() <= 0.001 {
+                self.base.x = tx;
+                self.base.y = ty;
+                self.target_coord = None;
+            }
         }
     }
 }

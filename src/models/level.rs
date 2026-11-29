@@ -3,15 +3,18 @@ use macroquad::{color::WHITE, shapes::draw_rectangle};
 use crate::models::traits::Drawable;
 
 pub struct Level {
-    pub starting_coords: (i32, i32),
+    pub starting_coords: (f32, f32),
     pub tiles: Vec<Tile>,
 }
 
 impl Level {
     pub fn new() -> Self {
         Self {
-            starting_coords: (0, 0),
+            starting_coords: (-4.0, 0.0),
             tiles: vec![
+                Tile::new(-4.0, 0.0),
+                Tile::new(-3.0, 0.0),
+                Tile::new(-2.0, 0.0),
                 Tile::new(-1.0, -1.0),
                 Tile::new(-1.0, 0.0),
                 Tile::new(-1.0, 1.0),
@@ -21,6 +24,9 @@ impl Level {
                 Tile::new(1.0, -1.0),
                 Tile::new(1.0, 0.0),
                 Tile::new(1.0, 1.0),
+                Tile::new(2.0, 0.0),
+                Tile::new(3.0, 0.0),
+                Tile::new(4.0, 0.0),
             ],
         }
     }

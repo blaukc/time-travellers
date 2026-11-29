@@ -27,9 +27,10 @@ pub struct GameState {
 
 impl GameState {
     pub fn new() -> Self {
-        Self {
-            level: Level::new(),
-            player: Player::new(),
-        }
+        let level = Level::new();
+        let (initial_x, initial_y) = level.starting_coords;
+        let mut player = Player::new();
+        player.set_coords(initial_x, initial_y);
+        Self { level, player }
     }
 }

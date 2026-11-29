@@ -21,8 +21,13 @@ impl Player {
     pub fn new() -> Self {
         Self {
             base: Entity { x: 0.0, y: 0.0 },
-            target_coord: Some((0.0, 0.0)),
+            target_coord: None,
         }
+    }
+
+    pub fn set_coords(&mut self, x: f32, y: f32) {
+        self.base.x = x;
+        self.base.y = y;
     }
 
     pub fn position(&self) -> Vec2 {

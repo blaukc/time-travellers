@@ -1,13 +1,13 @@
 use macroquad::prelude::*;
 
-use crate::models::{
-    state::State,
-    traits::{Drawable, Updatable},
-};
+use crate::models::{state::State, traits::Drawable};
 
 fn update(game_state: &mut State) {
     let dt = get_frame_time();
-    game_state.game.player.update(dt)
+    game_state
+        .game
+        .player
+        .update(&game_state.game.level.tiles, dt)
 }
 
 fn draw(game_state: &State) {

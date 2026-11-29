@@ -34,14 +34,67 @@ impl Drawable for Level {
     }
 }
 
+pub const FROM_UP: u32 = 0b0001;
+pub const FROM_DOWN: u32 = 0b0010;
+pub const FROM_LEFT: u32 = 0b0100;
+pub const FROM_RIGHT: u32 = 0b1000;
+pub const OPEN: u32 = 0b1111;
+
 pub struct Tile {
     pub x: f32,
     pub y: f32,
+    enter_from: u32,
+    exit_from: u32,
 }
 
 impl Tile {
     pub fn new(x: f32, y: f32) -> Self {
-        Self { x, y }
+        Self {
+            x,
+            y,
+            enter_from: OPEN,
+            exit_from: OPEN,
+        }
+    }
+
+    pub fn position(&self) -> (f32, f32) {
+        (self.x, self.y)
+    }
+
+    fn can_exit(&self, other: &Tile) -> bool {
+        if self.exit_from & FROM_UP > 0 && (self.x, self.y - 1.0) == other.position() {
+            return true;
+        }
+        if self.exit_from & FROM_DOWN > 0 && (self.x, self.y + 1.0) == other.position() {
+            return true;
+        }
+        if self.exit_from & FROM_LEFT > 0 && (self.x - 1.0, self.y) == other.position() {
+            return true;
+        }
+        if self.exit_from & FROM_RIGHT > 0 && (self.x + 1.0, self.y) == other.position() {
+            return true;
+        }
+        false
+    }
+
+    fn can_enter(&self, other: &Tile) -> bool {
+        if other.enter_from & FROM_UP > 0 && (other.x, other.y - 1.0) == self.position() {
+            return true;
+        }
+        if other.enter_from & FROM_DOWN > 0 && (other.x, other.y + 1.0) == self.position() {
+            return true;
+        }
+        if other.enter_from & FROM_LEFT > 0 && (other.x - 1.0, other.y) == self.position() {
+            return true;
+        }
+        if other.enter_from & FROM_RIGHT > 0 && (other.x + 1.0, other.y) == self.position() {
+            return true;
+        }
+        false
+    }
+
+    pub fn is_walkable(&self, other: &Tile) -> bool {
+        self.can_exit(other) && self.can_enter(other)
     }
 }
 

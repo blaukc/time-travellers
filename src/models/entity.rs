@@ -5,7 +5,7 @@ use macroquad::{
     shapes::draw_circle,
 };
 
-use crate::models::traits::{Drawable, Updatable};
+use crate::models::{level::Tile, traits::Drawable};
 
 pub struct Entity {
     pub x: f32,
@@ -28,16 +28,8 @@ impl Player {
     pub fn position(&self) -> Vec2 {
         vec2(self.base.x, self.base.y)
     }
-}
 
-impl Drawable for Player {
-    fn draw(&self) {
-        draw_circle(self.base.x, self.base.y, 0.3, YELLOW);
-    }
-}
-
-impl Updatable for Player {
-    fn update(&mut self, dt: f32) {
+    pub fn update(&mut self, tiles: &Vec<Tile>, dt: f32) {
         let speed = 5.0;
 
         if self.target_coord.is_none() {
@@ -54,7 +46,20 @@ impl Updatable for Player {
                 target_y -= 1.0;
             }
 
-            self.target_coord = Some((target_x, target_y));
+            let curr_tile = tiles
+                .iter()
+                .find(|tile| tile.position() == (self.base.x, self.base.y));
+            let target_tile = tiles
+                .iter()
+                .find(|tile| tile.position() == (target_x, target_y));
+
+            if let Some(curr) = curr_tile
+                && let Some(target) = target_tile
+            {
+                if curr.is_walkable(target) {
+                    self.target_coord = Some((target_x, target_y));
+                }
+            }
         }
 
         if let Some((tx, ty)) = self.target_coord {
@@ -73,5 +78,11 @@ impl Updatable for Player {
                 self.target_coord = None;
             }
         }
+    }
+}
+
+impl Drawable for Player {
+    fn draw(&self) {
+        draw_circle(self.base.x, self.base.y, 0.3, YELLOW);
     }
 }

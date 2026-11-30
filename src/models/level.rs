@@ -1,3 +1,4 @@
+use macroquad::color::GRAY;
 use macroquad::{color::WHITE, shapes::draw_rectangle};
 use rapier2d::prelude::*;
 
@@ -144,7 +145,10 @@ impl Drawable for Tile {
             self.pos.y - size / 2.0,
             size,
             size,
-            WHITE,
+            match self.kind {
+                TileKind::Floor => WHITE,
+                TileKind::Wall => GRAY,
+            },
         );
     }
 }

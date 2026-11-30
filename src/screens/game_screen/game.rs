@@ -1,3 +1,4 @@
+use crate::constants::PIXELS_PER_TILE;
 use crate::models::{level::LevelState, state::State, traits::Drawable};
 
 use macroquad::prelude::*;
@@ -27,7 +28,10 @@ pub fn draw_game(state: &State) {
     let coords = player.coords(&game_state.world);
     let camera = Camera2D {
         target: coords.to_mq(),
-        zoom: vec2(2.0 * 64.0 / screen_width(), 2.0 * 64.0 / screen_height()),
+        zoom: vec2(
+            2.0 * PIXELS_PER_TILE / screen_width(),
+            2.0 * PIXELS_PER_TILE / screen_height(),
+        ),
         rotation: -5.0,
         ..Default::default()
     };

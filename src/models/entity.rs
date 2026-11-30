@@ -1,12 +1,15 @@
-use macroquad::{
-    color::YELLOW,
-    input::{KeyCode, is_key_down},
-    shapes::draw_circle,
-};
+use macroquad::prelude::*;
 use rapier2d::math::Vector as RapierVec2;
 use rapier2d::prelude::*;
 
+use crate::constants::PIXELS_PER_TILE;
 use crate::models::vec2f::Vec2f;
+
+// Sprite sizes in tiles.
+const SHADOW_RADIUS_X: f32 = 11.0 / PIXELS_PER_TILE;
+const SHADOW_RADIUS_Y: f32 = 5.0 / PIXELS_PER_TILE;
+const SPRITE_HALF_WIDTH: f32 = 11.0 / PIXELS_PER_TILE;
+const SPRITE_HEIGHT: f32 = 42.0 / PIXELS_PER_TILE;
 
 pub struct Player {
     body_handle: Option<RigidBodyHandle>,
@@ -96,6 +99,21 @@ impl Player {
     }
 
     pub fn draw_at(&self, pos: Vec2f) {
-        draw_circle(pos.x, pos.y, 0.3, YELLOW);
+        // Shadow and tall 3/4 sprite, anchored at the feet.
+        draw_ellipse(
+            pos.x,
+            pos.y,
+            SHADOW_RADIUS_X,
+            SHADOW_RADIUS_Y,
+            0.0,
+            Color::new(0.0, 0.0, 0.0, 0.35),
+        );
+        draw_rectangle(
+            pos.x - SPRITE_HALF_WIDTH,
+            pos.y - SPRITE_HEIGHT,
+            SPRITE_HALF_WIDTH * 2.0,
+            SPRITE_HEIGHT,
+            SKYBLUE,
+        );
     }
 }

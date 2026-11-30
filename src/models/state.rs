@@ -41,4 +41,9 @@ impl GameState {
         self.level.state = LevelState::Playing;
         self.reset_player();
     }
+
+    pub fn next_level(&mut self) {
+        // TODO: load the next level. Until then, restart the current level.
+        self.reset();
+    }
 }

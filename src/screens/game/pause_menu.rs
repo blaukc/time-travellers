@@ -25,7 +25,7 @@ pub fn update_pause_menu(state: &mut State) {
         return;
     }
 
-    if buttons::back_clicked() {
+    if buttons::back_button().clicked() {
         game_state.reset();
         state.screen = Screen::Menu;
     }

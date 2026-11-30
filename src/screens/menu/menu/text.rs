@@ -1,15 +1,8 @@
-use macroquad::prelude::*;
+use crate::screens::common::text::Title;
 
-const TITLE: &str = "Game Title";
+const LABEL: &str = "Game Title";
+const SIZE: u16 = 64;
 
-pub fn draw_title() {
-    let size = 64;
-    let text = measure_text(TITLE, None, size, 1.0);
-    draw_text(
-        TITLE,
-        (screen_width() - text.width) / 2.0,
-        screen_height() / 2.0 - 40.0,
-        size as f32,
-        WHITE,
-    );
+pub fn title() -> Title {
+    Title::new(LABEL, SIZE)
 }

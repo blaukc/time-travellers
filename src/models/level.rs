@@ -1,10 +1,8 @@
-use macroquad::{
-    color::WHITE,
-    math::{Vec2, vec2},
-    shapes::draw_rectangle,
-};
+use macroquad::{color::WHITE, shapes::draw_rectangle};
+use rapier2d::prelude::*;
 
 use crate::models::traits::Drawable;
+use crate::models::vec2f::{Vec2f, vec2f};
 
 #[derive(PartialEq, Eq, Clone, Copy, Debug)]
 pub enum LevelState {
@@ -15,8 +13,8 @@ pub enum LevelState {
 
 pub struct Level {
     pub state: LevelState,
-    pub start_coords: Vec2,
-    pub end_coords: Vec2,
+    pub start_coords: Vec2f,
+    pub end_coords: Vec2f,
     pub tiles: Vec<Tile>,
 }
 
@@ -24,26 +22,52 @@ impl Level {
     pub fn new() -> Self {
         Self {
             state: LevelState::Playing,
-            start_coords: vec2(-4.0, 0.0),
-            end_coords: vec2(4.0, 0.0),
+            start_coords: vec2f(-4.0, 0.0),
+            end_coords: vec2f(4.0, 0.0),
             tiles: vec![
-                Tile::new(-4.0, 0.0),
-                Tile::new(-3.0, 0.0),
-                Tile::new(-2.0, 0.0),
-                Tile::new(-1.0, -1.0),
-                Tile::new(-1.0, 0.0),
-                Tile::new(-1.0, 1.0),
-                Tile::new(0.0, -1.0),
-                Tile::new(0.0, 0.0),
-                Tile::new(0.0, 1.0),
-                Tile::new(1.0, -1.0),
-                Tile::new(1.0, 0.0),
-                Tile::new(1.0, 1.0),
-                Tile::new(2.0, 0.0),
-                Tile::new(3.0, 0.0),
-                Tile::new(4.0, 0.0),
+                Tile::new(-4.0, 0.0, TileKind::Floor),
+                Tile::new(-3.0, 0.0, TileKind::Floor),
+                Tile::new(-2.0, 0.0, TileKind::Floor),
+                Tile::new(-1.0, -1.0, TileKind::Floor),
+                Tile::new(-1.0, 0.0, TileKind::Floor),
+                Tile::new(-1.0, 1.0, TileKind::Floor),
+                Tile::new(0.0, -1.0, TileKind::Floor),
+                Tile::new(0.0, 0.0, TileKind::Floor),
+                Tile::new(0.0, 1.0, TileKind::Floor),
+                Tile::new(1.0, -1.0, TileKind::Floor),
+                Tile::new(1.0, 0.0, TileKind::Floor),
+                Tile::new(1.0, 1.0, TileKind::Floor),
+                Tile::new(2.0, 0.0, TileKind::Floor),
+                Tile::new(3.0, 0.0, TileKind::Floor),
+                Tile::new(4.0, 0.0, TileKind::Floor),
+                Tile::new(-5.0, 0.0, TileKind::Wall),
+                Tile::new(-5.0, -1.0, TileKind::Wall),
+                Tile::new(-5.0, 0.0, TileKind::Wall),
+                Tile::new(-4.0, -1.0, TileKind::Wall),
+                Tile::new(-3.0, -1.0, TileKind::Wall),
+                Tile::new(-2.0, -1.0, TileKind::Wall),
+                Tile::new(-2.0, -2.0, TileKind::Wall),
+                Tile::new(-1.0, -2.0, TileKind::Wall),
+                Tile::new(0.0, -2.0, TileKind::Wall),
+                Tile::new(1.0, -2.0, TileKind::Wall),
+                Tile::new(2.0, -2.0, TileKind::Wall),
+                Tile::new(2.0, -1.0, TileKind::Wall),
+                Tile::new(3.0, -1.0, TileKind::Wall),
+                Tile::new(4.0, -1.0, TileKind::Wall),
+                Tile::new(5.0, -1.0, TileKind::Wall),
+                Tile::new(5.0, 0.0, TileKind::Wall),
             ],
         }
+    }
+
+    pub fn init_physics_world(&self, world: &mut PhysicsWorld) {
+        for tile in &self.tiles {
+            tile.add_to_physics_world(world);
+        }
+    }
+
+    pub fn reset(&mut self) {
+        self.state = LevelState::Playing;
     }
 }
 
@@ -55,65 +79,47 @@ impl Drawable for Level {
     }
 }
 
-pub const FROM_UP: u32 = 0b0001;
-pub const FROM_DOWN: u32 = 0b0010;
-pub const FROM_LEFT: u32 = 0b0100;
-pub const FROM_RIGHT: u32 = 0b1000;
-pub const OPEN: u32 = 0b1111;
+pub enum TileKind {
+    Floor,
+    Wall,
+}
 
 pub struct Tile {
-    pub pos: Vec2,
-    enter_from: u32,
-    exit_from: u32,
+    pos: Vec2f,
+    kind: TileKind,
+    z: f32,
 }
 
 impl Tile {
-    pub fn new(x: f32, y: f32) -> Self {
+    pub fn new(x: f32, y: f32, kind: TileKind) -> Self {
         Self {
-            pos: vec2(x, y),
-            enter_from: OPEN,
-            exit_from: OPEN,
+            pos: vec2f(x, y),
+            kind,
+            z: 0.0,
         }
     }
 
-    pub fn coords(&self) -> Vec2 {
+    pub fn coords(&self) -> Vec2f {
         self.pos
     }
 
-    fn can_exit(&self, other: &Tile) -> bool {
-        if self.exit_from & FROM_UP > 0 && self.pos + vec2(0.0, -1.0) == other.pos {
-            return true;
-        }
-        if self.exit_from & FROM_DOWN > 0 && self.pos + vec2(0.0, 1.0) == other.pos {
-            return true;
-        }
-        if self.exit_from & FROM_LEFT > 0 && self.pos + vec2(-1.0, 0.0) == other.pos {
-            return true;
-        }
-        if self.exit_from & FROM_RIGHT > 0 && self.pos + vec2(1.0, 0.0) == other.pos {
-            return true;
-        }
-        false
-    }
+    pub fn add_to_physics_world(&self, world: &mut PhysicsWorld) -> Option<ColliderHandle> {
+        let collider = match self.kind {
+            TileKind::Floor => {
+                return None;
+            }
+            TileKind::Wall => ColliderBuilder::cuboid(0.5, 0.5).friction(0.0).build(),
+        };
+        let body = RigidBodyBuilder::fixed()
+            .translation(self.coords().to_rapier())
+            .build();
+        let body_handle = world.bodies.insert(body);
+        let collider_handle =
+            world
+                .colliders
+                .insert_with_parent(collider, body_handle, &mut world.bodies);
 
-    fn can_enter(&self, other: &Tile) -> bool {
-        if other.enter_from & FROM_UP > 0 && other.pos + vec2(0.0, -1.0) == self.pos {
-            return true;
-        }
-        if other.enter_from & FROM_DOWN > 0 && other.pos + vec2(0.0, 1.0) == self.pos {
-            return true;
-        }
-        if other.enter_from & FROM_LEFT > 0 && other.pos + vec2(-1.0, 0.0) == self.pos {
-            return true;
-        }
-        if other.enter_from & FROM_RIGHT > 0 && other.pos + vec2(1.0, 0.0) == self.pos {
-            return true;
-        }
-        false
-    }
-
-    pub fn is_walkable(&self, other: &Tile) -> bool {
-        self.can_exit(other) && self.can_enter(other)
+        Some(collider_handle)
     }
 }
 

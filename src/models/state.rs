@@ -1,3 +1,6 @@
+use rapier2d::math::Vector;
+use rapier2d::pipeline::PhysicsWorld;
+
 use crate::models::entity::*;
 use crate::models::level::*;
 
@@ -23,27 +26,40 @@ impl State {
 pub struct GameState {
     pub level: Level,
     pub player: Player,
+    pub world: PhysicsWorld,
 }
 
 impl GameState {
     pub fn new() -> Self {
-        let level = Level::new();
-        let mut player = Player::new();
-        player.set_coords(level.start_coords);
-        Self { level, player }
+        let mut state = Self {
+            level: Level::new(),
+            player: Player::new(),
+            world: new_world(),
+        };
+        state.reset_world();
+        state
     }
 
-    fn reset_player(&mut self) {
-        self.player.set_coords(self.level.start_coords);
+    fn reset_world(&mut self) {
+        self.world = new_world();
+        self.level.init_physics_world(&mut self.world);
+        self.player.init_physics_world(&mut self.world);
+        self.player
+            .set_coords(self.level.start_coords, &mut self.world);
     }
 
     pub fn reset(&mut self) {
-        self.level.state = LevelState::Playing;
-        self.reset_player();
+        self.level.reset();
+        self.reset_world();
     }
 
     pub fn next_level(&mut self) {
-        // TODO: load the next level. Until then, restart the current level.
         self.reset();
     }
+}
+
+fn new_world() -> PhysicsWorld {
+    let mut world = PhysicsWorld::new();
+    world.gravity = Vector::ZERO;
+    world
 }

@@ -17,6 +17,11 @@ impl Vec2f {
     }
 
     #[inline]
+    pub fn length(self) -> f32 {
+        (self.x * self.x + self.y * self.y).sqrt()
+    }
+
+    #[inline]
     pub fn to_rapier(self) -> RapierVec2 {
         RapierVec2::new(self.x, self.y)
     }

@@ -1,4 +1,4 @@
-use crate::constants::{CAMERA_TILT_DEGREES, PIXELS_PER_TILE};
+use crate::constants::{CAMERA_TILT_DEGREES, END_TOLERANCE, PIXELS_PER_TILE};
 use crate::models::{level::LevelState, state::State, traits::Drawable};
 
 use macroquad::prelude::*;
@@ -9,16 +9,16 @@ pub fn update_game(state: &mut State) {
         return;
     }
 
-    let player = &mut game_state.player;
-    player.update(&mut game_state.world);
-
-    if player.coords(&game_state.world) == game_state.level.end_coords {
-        game_state.level.state = LevelState::Completed;
-    }
-
     let dt = get_frame_time().min(0.05);
     game_state.world.integration_parameters.dt = dt;
+
+    game_state.player.update(&mut game_state.world);
     game_state.world.step();
+
+    let coords = game_state.player.coords(&game_state.world);
+    if (coords - game_state.level.end_coords).length() <= END_TOLERANCE {
+        game_state.level.state = LevelState::Completed;
+    }
 }
 
 pub fn draw_game(state: &State) {

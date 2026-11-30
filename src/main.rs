@@ -1,8 +1,8 @@
 use macroquad::prelude::*;
 
 mod constants;
-mod handlers;
 mod models;
+mod screens;
 
 #[macroquad::main("Time Travellers")]
 async fn main() {
@@ -11,10 +11,10 @@ async fn main() {
     loop {
         match game_state.screen {
             models::state::Screen::Menu => {
-                handlers::menu::handle(&mut game_state);
+                screens::menu::handle(&mut game_state);
             }
             models::state::Screen::Game => {
-                handlers::game::handle(&mut game_state);
+                screens::game::handle(&mut game_state);
             }
         }
 

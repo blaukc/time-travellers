@@ -11,10 +11,10 @@ async fn main() {
     loop {
         match game_state.screen {
             models::state::Screen::Menu => {
-                screens::menu::handle(&mut game_state);
+                screens::menu_screen::handle(&mut game_state);
             }
             models::state::Screen::Game => {
-                screens::game::handle(&mut game_state);
+                screens::game_screen::handle(&mut game_state);
             }
         }
 

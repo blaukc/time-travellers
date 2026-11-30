@@ -17,12 +17,6 @@ impl Overlay {
     }
 
     pub fn draw(&self) {
-        draw_rectangle(
-            0.0,
-            0.0,
-            screen_width(),
-            screen_height(),
-            self.color(),
-        );
+        draw_rectangle(0.0, 0.0, screen_width(), screen_height(), self.color());
     }
 }

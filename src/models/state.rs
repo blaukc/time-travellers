@@ -14,7 +14,7 @@ pub struct State {
 impl State {
     pub fn new() -> Self {
         Self {
-            screen: Screen::Game,
+            screen: Screen::Menu,
             game: GameState::new(),
         }
     }

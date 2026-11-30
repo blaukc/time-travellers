@@ -1,4 +1,4 @@
-use crate::constants::PIXELS_PER_TILE;
+use crate::constants::{CAMERA_TILT_DEGREES, PIXELS_PER_TILE};
 use crate::models::{level::LevelState, state::State, traits::Drawable};
 
 use macroquad::prelude::*;
@@ -26,19 +26,23 @@ pub fn draw_game(state: &State) {
 
     let player = &game_state.player;
     let coords = player.coords(&game_state.world);
-    let camera = Camera2D {
+    let mut camera = Camera2D {
         target: coords.to_mq(),
         zoom: vec2(
             2.0 * PIXELS_PER_TILE / screen_width(),
             2.0 * PIXELS_PER_TILE / screen_height(),
         ),
-        rotation: -5.0,
+        rotation: CAMERA_TILT_DEGREES,
         ..Default::default()
     };
 
     clear_background(DARKGRAY);
     set_camera(&camera);
     game_state.level.draw();
+
+    // Draw the player with no rotation, so the sprite stays upright.
+    camera.rotation = 0.0;
+    set_camera(&camera);
     player.draw_at(coords);
     set_default_camera();
 }

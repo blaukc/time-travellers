@@ -55,7 +55,7 @@ impl Player {
             .build();
         let body_handle = world.bodies.insert(body);
 
-        let collider = ColliderBuilder::round_cuboid(0.28, 0.18, 0.08)
+        let collider = ColliderBuilder::round_cuboid(0.22, 0.14, 0.06)
             .friction(0.0)
             .build();
         let collider_handle =

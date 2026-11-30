@@ -1,24 +1,16 @@
-use macroquad::prelude::*;
+use crate::models::state::State;
 
-use crate::models::state::{Screen, State};
-
-mod button;
-mod text;
+mod menu;
 
 fn update(state: &mut State) {
-    if button::clicked() || is_key_pressed(KeyCode::Space) {
-        state.screen = Screen::Game;
-    }
+    menu::update_menu(state);
 }
 
-fn draw() {
-    clear_background(DARKGRAY);
-
-    text::draw_title();
-    button::draw();
+fn draw(state: &State) {
+    menu::draw_menu(state);
 }
 
 pub fn handle(state: &mut State) {
     update(state);
-    draw();
+    draw(state);
 }

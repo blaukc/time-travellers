@@ -33,7 +33,7 @@ impl GameState {
     pub async fn new() -> Self {
         let mut state = Self {
             level: Level::new("test").await,
-            player: Player::new(),
+            player: Player::new().await,
             world: new_world(),
         };
         state.reset_world();

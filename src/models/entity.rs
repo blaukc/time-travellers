@@ -1,3 +1,4 @@
+use macroquad::experimental::animation::{AnimatedSprite, Animation};
 use macroquad::prelude::*;
 use rapier2d::math::Vector as RapierVec2;
 use rapier2d::prelude::*;
@@ -8,19 +9,45 @@ use crate::models::vec2f::Vec2f;
 // Sprite sizes in tiles.
 const SHADOW_RADIUS_X: f32 = 11.0 / PIXELS_PER_TILE;
 const SHADOW_RADIUS_Y: f32 = 5.0 / PIXELS_PER_TILE;
-const SPRITE_HALF_WIDTH: f32 = 11.0 / PIXELS_PER_TILE;
-const SPRITE_HEIGHT: f32 = 42.0 / PIXELS_PER_TILE;
+const SHADOW_OFFSET_Y: f32 = -3.0 / PIXELS_PER_TILE;
 
 pub struct Player {
     body_handle: Option<RigidBodyHandle>,
     collider_handle: Option<ColliderHandle>,
+    texture: Texture2D,
+    sprite: AnimatedSprite,
 }
 
 impl Player {
-    pub fn new() -> Self {
+    pub async fn new() -> Self {
+        let texture = load_texture("assets/sprites/duck/duck.png").await.unwrap();
+        texture.set_filter(FilterMode::Nearest);
+        let mut sprite = AnimatedSprite::new(
+            32,
+            64,
+            &[
+                Animation {
+                    name: "duck".to_string(),
+                    row: 0,
+                    frames: 1,
+                    fps: 6,
+                },
+                Animation {
+                    name: "duck".to_string(),
+                    row: 1,
+                    frames: 5,
+                    fps: 6,
+                },
+            ],
+            true,
+        );
+        sprite.set_animation(1);
+
         Self {
             body_handle: None,
             collider_handle: None,
+            sprite,
+            texture,
         }
     }
 
@@ -67,7 +94,11 @@ impl Player {
         self.collider_handle = Some(collider_handle);
     }
 
-    pub fn update(&self, world: &mut PhysicsWorld) {
+    fn update_sprite(&mut self) {
+        self.sprite.update();
+    }
+
+    fn update_movement(&self, world: &mut PhysicsWorld) {
         let speed = 7.0;
         let Some(handle) = self.body_handle else {
             return;
@@ -98,22 +129,31 @@ impl Player {
         }
     }
 
+    pub fn update(&mut self, world: &mut PhysicsWorld) {
+        self.update_sprite();
+        self.update_movement(world);
+    }
+
     pub fn draw_at(&self, pos: Vec2f) {
-        // Shadow and tall 3/4 sprite, anchored at the feet.
         draw_ellipse(
             pos.x,
-            pos.y,
+            pos.y + SHADOW_OFFSET_Y,
             SHADOW_RADIUS_X,
             SHADOW_RADIUS_Y,
             0.0,
             Color::new(0.0, 0.0, 0.0, 0.35),
         );
-        draw_rectangle(
-            pos.x - SPRITE_HALF_WIDTH,
-            pos.y - SPRITE_HEIGHT,
-            SPRITE_HALF_WIDTH * 2.0,
-            SPRITE_HEIGHT,
-            SKYBLUE,
+        let player_frame = self.sprite.frame();
+        draw_texture_ex(
+            &self.texture,
+            pos.x - player_frame.source_rect.w / PIXELS_PER_TILE / 2.0,
+            pos.y - player_frame.source_rect.h / PIXELS_PER_TILE,
+            WHITE,
+            DrawTextureParams {
+                dest_size: Some(player_frame.dest_size / PIXELS_PER_TILE),
+                source: Some(player_frame.source_rect),
+                ..Default::default()
+            },
         );
     }
 }

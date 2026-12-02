@@ -55,7 +55,7 @@ impl Player {
             .build();
         let body_handle = world.bodies.insert(body);
 
-        let collider = ColliderBuilder::round_cuboid(0.22, 0.14, 0.06)
+        let collider = ColliderBuilder::round_cuboid(0.20, 0.12, 0.05)
             .friction(0.0)
             .build();
         let collider_handle =
@@ -68,7 +68,7 @@ impl Player {
     }
 
     pub fn update(&self, world: &mut PhysicsWorld) {
-        let speed = 5.0;
+        let speed = 7.0;
         let Some(handle) = self.body_handle else {
             return;
         };

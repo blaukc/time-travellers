@@ -1,5 +1,11 @@
-use macroquad::color::GRAY;
-use macroquad::{color::WHITE, shapes::draw_rectangle};
+use macroquad::{
+    color::{GRAY, WHITE},
+    file::load_string,
+    math::Rect,
+    shapes::draw_rectangle,
+    texture::{FilterMode, load_texture},
+};
+use macroquad_tiled as tiled;
 use rapier2d::prelude::*;
 
 use crate::models::traits::Drawable;
@@ -16,68 +22,81 @@ pub struct Level {
     pub state: LevelState,
     pub start_coords: Vec2f,
     pub end_coords: Vec2f,
-    pub tiles: Vec<Tile>,
+    map: tiled::Map,
 }
 
 impl Level {
-    pub fn new() -> Self {
+    pub async fn new(name: &str) -> Self {
+        let tileset_path = format!("assets/levels/{name}/tileset.png");
+        let map_path = format!("assets/levels/{name}/map.tmj");
+
+        let tileset = load_texture(&tileset_path).await.unwrap();
+        tileset.set_filter(FilterMode::Nearest);
+
+        let map_json = load_string(&map_path).await.unwrap();
+        // macroquad-tiled 0.2 reads object layers as "objectlayer",
+        // but Tiled exports them as "objectgroup".
+        let map_json = map_json.replace("\"objectgroup\"", "\"objectlayer\"");
+        let map = tiled::load_map(&map_json, &[("tileset.png", tileset)], &[]).unwrap();
+
+        let width = map.raw_tiled_map.width as f32;
+        let height = map.raw_tiled_map.height as f32;
+
+        let mut start = None;
+        let mut end = None;
+
+        for layer in map.layers.values() {
+            for object in &layer.objects {
+                let pos = vec2f(
+                    object.tile_x as f32 - width / 2.0,
+                    object.tile_y as f32 - height / 2.0,
+                );
+
+                match object.name.as_str() {
+                    "start" => start = Some(pos),
+                    "end" => end = Some(pos),
+                    _ => {}
+                }
+            }
+        }
+
         Self {
             state: LevelState::Playing,
-            start_coords: vec2f(-4.0, 0.0),
-            end_coords: vec2f(4.0, 0.0),
-            tiles: vec![
-                Tile::new(-4.0, 0.0, TileKind::Floor),
-                Tile::new(-3.0, 0.0, TileKind::Floor),
-                Tile::new(-2.0, 0.0, TileKind::Floor),
-                Tile::new(-1.0, -1.0, TileKind::Floor),
-                Tile::new(-1.0, 0.0, TileKind::Floor),
-                Tile::new(-1.0, 1.0, TileKind::Floor),
-                Tile::new(0.0, -1.0, TileKind::Floor),
-                Tile::new(0.0, 0.0, TileKind::Floor),
-                Tile::new(0.0, 1.0, TileKind::Floor),
-                Tile::new(1.0, -1.0, TileKind::Floor),
-                Tile::new(1.0, 0.0, TileKind::Floor),
-                Tile::new(1.0, 1.0, TileKind::Floor),
-                Tile::new(2.0, 0.0, TileKind::Floor),
-                Tile::new(3.0, 0.0, TileKind::Floor),
-                Tile::new(4.0, 0.0, TileKind::Floor),
-                Tile::new(-5.0, 0.0, TileKind::Wall),
-                Tile::new(-5.0, -1.0, TileKind::Wall),
-                Tile::new(-5.0, 0.0, TileKind::Wall),
-                Tile::new(-4.0, -1.0, TileKind::Wall),
-                Tile::new(-3.0, -1.0, TileKind::Wall),
-                Tile::new(-2.0, -1.0, TileKind::Wall),
-                Tile::new(-2.0, -2.0, TileKind::Wall),
-                Tile::new(-1.0, -2.0, TileKind::Wall),
-                Tile::new(0.0, -2.0, TileKind::Wall),
-                Tile::new(1.0, -2.0, TileKind::Wall),
-                Tile::new(2.0, -2.0, TileKind::Wall),
-                Tile::new(2.0, -1.0, TileKind::Wall),
-                Tile::new(3.0, -1.0, TileKind::Wall),
-                Tile::new(4.0, -1.0, TileKind::Wall),
-                Tile::new(5.0, -1.0, TileKind::Wall),
-                Tile::new(5.0, 0.0, TileKind::Wall),
-                Tile::new(5.0, 1.0, TileKind::Wall),
-                Tile::new(4.0, 1.0, TileKind::Wall),
-                Tile::new(3.0, 1.0, TileKind::Wall),
-                Tile::new(2.0, 1.0, TileKind::Wall),
-                Tile::new(2.0, 2.0, TileKind::Wall),
-                Tile::new(1.0, 2.0, TileKind::Wall),
-                Tile::new(0.0, 2.0, TileKind::Wall),
-                Tile::new(-1.0, 2.0, TileKind::Wall),
-                Tile::new(-2.0, 2.0, TileKind::Wall),
-                Tile::new(-2.0, 1.0, TileKind::Wall),
-                Tile::new(-3.0, 1.0, TileKind::Wall),
-                Tile::new(-4.0, 1.0, TileKind::Wall),
-                Tile::new(-5.0, 1.0, TileKind::Wall),
-            ],
+            start_coords: start.expect("map needs a start object"),
+            end_coords: end.expect("map needs an end object"),
+            map,
         }
     }
 
     pub fn init_physics_world(&self, world: &mut PhysicsWorld) {
-        for tile in &self.tiles {
-            tile.add_to_physics_world(world);
+        let Some(layer) = self.map.layers.get("walls") else {
+            return;
+        };
+
+        let half_w = layer.width as f32 / 2.0;
+        let half_h = layer.height as f32 / 2.0;
+
+        for (index, tile) in layer.data.iter().enumerate() {
+            if tile.is_none() {
+                continue;
+            }
+
+            let col = (index % layer.width as usize) as f32;
+            let row = (index / layer.width as usize) as f32;
+            Self::add_wall_tile(world, vec2f(col - half_w, row - half_h));
         }
+    }
+
+    fn add_wall_tile(world: &mut PhysicsWorld, pos: Vec2f) {
+        let body = RigidBodyBuilder::fixed()
+            .translation(pos.to_rapier())
+            .build();
+        let body_handle = world.bodies.insert(body);
+
+        let collider = ColliderBuilder::cuboid(0.5, 0.5).friction(0.0).build();
+        world
+            .colliders
+            .insert_with_parent(collider, body_handle, &mut world.bodies);
     }
 
     pub fn reset(&mut self) {
@@ -87,68 +106,14 @@ impl Level {
 
 impl Drawable for Level {
     fn draw(&self) {
-        for tile in &self.tiles {
-            tile.draw();
+        let width = self.map.raw_tiled_map.width as f32;
+        let height = self.map.raw_tiled_map.height as f32;
+
+        // Macroquad draws rects with top left as center, but we want the center to be the unit coord.
+        let dest = Rect::new(-width / 2.0 - 0.5, -height / 2.0 - 0.5, width, height);
+
+        if self.map.contains_layer("map") {
+            self.map.draw_tiles("map", dest, None);
         }
-    }
-}
-
-pub enum TileKind {
-    Floor,
-    Wall,
-}
-
-pub struct Tile {
-    pos: Vec2f,
-    kind: TileKind,
-    z: f32,
-}
-
-impl Tile {
-    pub fn new(x: f32, y: f32, kind: TileKind) -> Self {
-        Self {
-            pos: vec2f(x, y),
-            kind,
-            z: 0.0,
-        }
-    }
-
-    pub fn coords(&self) -> Vec2f {
-        self.pos
-    }
-
-    pub fn add_to_physics_world(&self, world: &mut PhysicsWorld) -> Option<ColliderHandle> {
-        let collider = match self.kind {
-            TileKind::Floor => {
-                return None;
-            }
-            TileKind::Wall => ColliderBuilder::cuboid(0.5, 0.5).friction(0.0).build(),
-        };
-        let body = RigidBodyBuilder::fixed()
-            .translation(self.coords().to_rapier())
-            .build();
-        let body_handle = world.bodies.insert(body);
-        let collider_handle =
-            world
-                .colliders
-                .insert_with_parent(collider, body_handle, &mut world.bodies);
-
-        Some(collider_handle)
-    }
-}
-
-impl Drawable for Tile {
-    fn draw(&self) {
-        let size = 1.0;
-        draw_rectangle(
-            self.pos.x - size / 2.0,
-            self.pos.y - size / 2.0,
-            size,
-            size,
-            match self.kind {
-                TileKind::Floor => WHITE,
-                TileKind::Wall => GRAY,
-            },
-        );
     }
 }

@@ -15,10 +15,10 @@ pub struct State {
 }
 
 impl State {
-    pub fn new() -> Self {
+    pub async fn new() -> Self {
         Self {
             screen: Screen::Menu,
-            game: GameState::new(),
+            game: GameState::new().await,
         }
     }
 }
@@ -30,9 +30,9 @@ pub struct GameState {
 }
 
 impl GameState {
-    pub fn new() -> Self {
+    pub async fn new() -> Self {
         let mut state = Self {
-            level: Level::new(),
+            level: Level::new("test").await,
             player: Player::new(),
             world: new_world(),
         };

@@ -17,7 +17,7 @@ fn window_conf() -> Conf {
 
 #[macroquad::main(window_conf)]
 async fn main() {
-    let mut game_state = models::state::State::new();
+    let mut game_state = models::state::State::new().await;
 
     loop {
         match game_state.screen {

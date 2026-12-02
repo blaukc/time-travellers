@@ -1,8 +1,6 @@
 use macroquad::{
-    color::{GRAY, WHITE},
     file::load_string,
     math::Rect,
-    shapes::draw_rectangle,
     texture::{FilterMode, load_texture},
 };
 use macroquad_tiled as tiled;
@@ -26,6 +24,12 @@ pub struct Level {
 }
 
 impl Level {
+    const MAP_LAYER: &str = "map";
+    const WALLS_LAYER: &str = "walls";
+    const POINTS_LAYER: &str = "points";
+    const START_OBJECT: &str = "start";
+    const END_OBJECT: &str = "end";
+
     pub async fn new(name: &str) -> Self {
         let tileset_path = format!("assets/levels/{name}/tileset.png");
         let map_path = format!("assets/levels/{name}/map.tmj");
@@ -45,16 +49,16 @@ impl Level {
         let mut start = None;
         let mut end = None;
 
-        for layer in map.layers.values() {
-            for object in &layer.objects {
+        if let Some(points) = map.layers.get(Self::POINTS_LAYER) {
+            for object in &points.objects {
                 let pos = vec2f(
                     object.tile_x as f32 - width / 2.0,
                     object.tile_y as f32 - height / 2.0,
                 );
 
                 match object.name.as_str() {
-                    "start" => start = Some(pos),
-                    "end" => end = Some(pos),
+                    Self::START_OBJECT => start = Some(pos),
+                    Self::END_OBJECT => end = Some(pos),
                     _ => {}
                 }
             }
@@ -69,7 +73,7 @@ impl Level {
     }
 
     pub fn init_physics_world(&self, world: &mut PhysicsWorld) {
-        let Some(layer) = self.map.layers.get("walls") else {
+        let Some(layer) = self.map.layers.get(Self::WALLS_LAYER) else {
             return;
         };
 
@@ -112,8 +116,8 @@ impl Drawable for Level {
         // Macroquad draws rects with top left as center, but we want the center to be the unit coord.
         let dest = Rect::new(-width / 2.0 - 0.5, -height / 2.0 - 0.5, width, height);
 
-        if self.map.contains_layer("map") {
-            self.map.draw_tiles("map", dest, None);
+        if self.map.contains_layer(Self::MAP_LAYER) {
+            self.map.draw_tiles(Self::MAP_LAYER, dest, None);
         }
     }
 }

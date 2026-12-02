@@ -4,7 +4,18 @@ mod constants;
 mod models;
 mod screens;
 
-#[macroquad::main("Time Travellers")]
+fn window_conf() -> Conf {
+    Conf {
+        window_title: "Time Travellers".to_owned(),
+        window_width: 1600,
+        window_height: 900,
+        window_resizable: true,
+        fullscreen: false,
+        ..Default::default()
+    }
+}
+
+#[macroquad::main(window_conf)]
 async fn main() {
     let mut game_state = models::state::State::new();
 

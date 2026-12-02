@@ -1,6 +1,7 @@
-use macroquad::experimental::animation::{AnimatedSprite, Animation};
+use macroquad::experimental::animation::{AnimatedSprite, Animation, AnimationFrame};
+use macroquad::math::Vec2 as MqVec2;
 use macroquad::prelude::*;
-use rapier2d::math::Vector as RapierVec2;
+use rapier2d::math::Vec2 as RapierVec2;
 use rapier2d::prelude::*;
 
 use crate::constants::PIXELS_PER_TILE;
@@ -14,40 +15,15 @@ const SHADOW_OFFSET_Y: f32 = -3.0 / PIXELS_PER_TILE;
 pub struct Player {
     body_handle: Option<RigidBodyHandle>,
     collider_handle: Option<ColliderHandle>,
-    texture: Texture2D,
-    sprite: AnimatedSprite,
+    sprite: Sprite,
 }
 
 impl Player {
     pub async fn new() -> Self {
-        let texture = load_texture("assets/sprites/duck/duck.png").await.unwrap();
-        texture.set_filter(FilterMode::Nearest);
-        let mut sprite = AnimatedSprite::new(
-            32,
-            64,
-            &[
-                Animation {
-                    name: "duck".to_string(),
-                    row: 0,
-                    frames: 1,
-                    fps: 6,
-                },
-                Animation {
-                    name: "duck".to_string(),
-                    row: 1,
-                    frames: 5,
-                    fps: 6,
-                },
-            ],
-            true,
-        );
-        sprite.set_animation(1);
-
         Self {
             body_handle: None,
             collider_handle: None,
-            sprite,
-            texture,
+            sprite: Sprite::new("duck").await,
         }
     }
 
@@ -94,11 +70,7 @@ impl Player {
         self.collider_handle = Some(collider_handle);
     }
 
-    fn update_sprite(&mut self) {
-        self.sprite.update();
-    }
-
-    fn update_movement(&self, world: &mut PhysicsWorld) {
+    fn update_movement(&mut self, world: &mut PhysicsWorld) {
         let speed = 7.0;
         let Some(handle) = self.body_handle else {
             return;
@@ -107,15 +79,20 @@ impl Player {
         let mut dir = RapierVec2::ZERO;
         if is_key_down(KeyCode::D) || is_key_down(KeyCode::Right) {
             dir.x += 1.0;
-        }
-        if is_key_down(KeyCode::A) || is_key_down(KeyCode::Left) {
+            self.sprite.set_animation(SpriteAnimation::Walking);
+            self.sprite.set_direction(SpriteDirection::Right);
+        } else if is_key_down(KeyCode::A) || is_key_down(KeyCode::Left) {
             dir.x -= 1.0;
-        }
-        if is_key_down(KeyCode::S) || is_key_down(KeyCode::Down) {
+            self.sprite.set_animation(SpriteAnimation::Walking);
+            self.sprite.set_direction(SpriteDirection::Left);
+        } else if is_key_down(KeyCode::S) || is_key_down(KeyCode::Down) {
             dir.y += 1.0;
-        }
-        if is_key_down(KeyCode::W) || is_key_down(KeyCode::Up) {
+            self.sprite.set_animation(SpriteAnimation::Walking);
+        } else if is_key_down(KeyCode::W) || is_key_down(KeyCode::Up) {
             dir.y -= 1.0;
+            self.sprite.set_animation(SpriteAnimation::Walking);
+        } else {
+            self.sprite.set_animation(SpriteAnimation::Idle);
         }
 
         let vel = if dir != RapierVec2::ZERO {
@@ -130,8 +107,8 @@ impl Player {
     }
 
     pub fn update(&mut self, world: &mut PhysicsWorld) {
-        self.update_sprite();
         self.update_movement(world);
+        self.sprite.update_animation();
     }
 
     pub fn draw_at(&self, pos: Vec2f) {
@@ -143,17 +120,95 @@ impl Player {
             0.0,
             Color::new(0.0, 0.0, 0.0, 0.35),
         );
-        let player_frame = self.sprite.frame();
         draw_texture_ex(
-            &self.texture,
-            pos.x - player_frame.source_rect.w / PIXELS_PER_TILE / 2.0,
-            pos.y - player_frame.source_rect.h / PIXELS_PER_TILE,
+            &self.sprite.texture,
+            pos.x - self.sprite.frame_width() / 2.0,
+            pos.y - self.sprite.frame_height(),
             WHITE,
             DrawTextureParams {
-                dest_size: Some(player_frame.dest_size / PIXELS_PER_TILE),
-                source: Some(player_frame.source_rect),
+                dest_size: Some(self.sprite.frame_dest_size()),
+                source: Some(self.sprite.frame().source_rect),
+                flip_x: self.sprite.direction == SpriteDirection::Left,
                 ..Default::default()
             },
         );
+    }
+}
+
+#[derive(PartialEq)]
+enum SpriteDirection {
+    Left,
+    Right,
+}
+
+enum SpriteAnimation {
+    Idle = 0,
+    Walking = 1,
+}
+
+struct Sprite {
+    pub texture: Texture2D,
+    pub animation: AnimatedSprite,
+    pub direction: SpriteDirection,
+}
+
+impl Sprite {
+    pub async fn new(name: &str) -> Self {
+        let name_path = format!("assets/sprites/{name}/{name}.png");
+        let texture = load_texture(&name_path).await.unwrap();
+        texture.set_filter(FilterMode::Nearest);
+        let animation = AnimatedSprite::new(
+            32,
+            64,
+            &[
+                Animation {
+                    name: format!("{name} idle"),
+                    row: 0,
+                    frames: 5,
+                    fps: 5,
+                },
+                Animation {
+                    name: format!("{name} walking"),
+                    row: 1,
+                    frames: 5,
+                    fps: 10,
+                },
+            ],
+            true,
+        );
+
+        Self {
+            texture,
+            animation,
+            direction: SpriteDirection::Right,
+        }
+    }
+
+    pub fn update_animation(&mut self) {
+        self.animation.update();
+    }
+
+    pub fn set_animation(&mut self, idx: SpriteAnimation) {
+        self.animation.set_animation(idx as usize);
+    }
+
+    pub fn set_direction(&mut self, direction: SpriteDirection) {
+        self.direction = direction;
+    }
+
+    fn frame(&self) -> AnimationFrame {
+        self.animation.frame()
+    }
+
+    pub fn frame_width(&self) -> f32 {
+        self.frame().source_rect.w / PIXELS_PER_TILE
+    }
+
+    pub fn frame_height(&self) -> f32 {
+        self.frame().source_rect.h / PIXELS_PER_TILE
+    }
+
+    pub fn frame_dest_size(&self) -> MqVec2 {
+        self.frame().dest_size / PIXELS_PER_TILE
     }
 }

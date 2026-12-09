@@ -26,7 +26,7 @@ pub fn draw_game(state: &State) {
 
     let player = &game_state.player;
     let coords = player.coords(&game_state.world);
-    let mut camera = Camera2D {
+    let camera = Camera2D {
         target: coords.to_mq(),
         zoom: vec2(
             2.0 * PIXELS_PER_TILE / screen_width(),
@@ -39,10 +39,6 @@ pub fn draw_game(state: &State) {
     clear_background(DARKGRAY);
     set_camera(&camera);
     game_state.level.draw();
-
-    // Draw the player with no rotation, so the sprite stays upright.
-    camera.rotation = 0.0;
-    set_camera(&camera);
     player.draw_at(coords);
     set_default_camera();
 }

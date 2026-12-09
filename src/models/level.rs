@@ -1,10 +1,12 @@
+use std::collections::HashMap;
+
 use macroquad::{
     file::load_string,
     math::Rect,
     texture::{FilterMode, load_texture},
 };
-use macroquad_tiled as tiled;
 use rapier2d::prelude::*;
+use tiled::{GroupLayer, Layer, Loader, Map, Object, Tileset};
 
 use crate::models::traits::Drawable;
 use crate::models::vec2f::{Vec2f, vec2f};
@@ -17,62 +19,72 @@ pub enum LevelState {
 }
 
 pub struct Level {
-    pub state: LevelState,
-    pub start_coords: Vec2f,
-    pub end_coords: Vec2f,
-    map: tiled::Map,
+    map: Map,
+    tileset: Tileset,
 }
 
 impl Level {
     const MAP_LAYER: &str = "map";
     const WALLS_LAYER: &str = "walls";
-    const POINTS_LAYER: &str = "points";
+    const OBJECTS_LAYER: &str = "objects";
     const START_OBJECT: &str = "start";
     const END_OBJECT: &str = "end";
 
     pub async fn new(name: &str) -> Self {
+        let mut loader = Loader::new();
+        let map_path = format!("assets/levels/{name}/map.tmx");
         let tileset_path = format!("assets/levels/{name}/tileset.png");
-        let map_path = format!("assets/levels/{name}/map.tmj");
 
-        let tileset = load_texture(&tileset_path).await.unwrap();
-        tileset.set_filter(FilterMode::Nearest);
+        let map = loader.load_tmx_map(map_path).unwrap();
+        let tileset = loader.load_tsx_tileset(tileset_path).unwrap();
 
-        let map_json = load_string(&map_path).await.unwrap();
-        // macroquad-tiled 0.2 reads object layers as "objectlayer",
-        // but Tiled exports them as "objectgroup".
-        let map_json = map_json.replace("\"objectgroup\"", "\"objectlayer\"");
-        let map = tiled::load_map(&map_json, &[("tileset.png", tileset)], &[]).unwrap();
-
-        let width = map.raw_tiled_map.width as f32;
-        let height = map.raw_tiled_map.height as f32;
-
-        let mut start = None;
-        let mut end = None;
-
-        if let Some(points) = map.layers.get(Self::POINTS_LAYER) {
-            for object in &points.objects {
-                let pos = vec2f(
-                    object.tile_x as f32 - width / 2.0,
-                    object.tile_y as f32 - height / 2.0,
-                );
-
-                match object.name.as_str() {
-                    Self::START_OBJECT => start = Some(pos),
-                    Self::END_OBJECT => end = Some(pos),
-                    _ => {}
-                }
-            }
-        }
-
-        Self {
-            state: LevelState::Playing,
-            start_coords: start.expect("map needs a start object"),
-            end_coords: end.expect("map needs an end object"),
-            map,
-        }
+        Self { map, tileset }
     }
 
-    pub fn init_physics_world(&self, world: &mut PhysicsWorld) {
+    fn iter_map_group_layers(&self) -> impl Iterator<Item = Layer> {
+        self.map
+            .layers()
+            .filter(|layer| layer.as_group_layer().is_some())
+    }
+
+    pub fn list_timelines(&self) -> Vec<String> {
+        self.iter_map_group_layers()
+            .map(|layer| layer.name.clone())
+            .collect()
+    }
+
+    fn get_object(&self, object_name: &str) -> Option<Object<'_>> {
+        self.iter_map_group_layers()
+            .filter_map(|layer| layer.as_group_layer())
+            .find_map(|group| {
+                group
+                    .layers()
+                    .find(|layer| layer.name == Self::OBJECTS_LAYER)?
+                    .as_object_layer()?
+                    .objects()
+                    .find(|object| object.name == object_name)
+            })
+    }
+
+    fn get_object_coords(&self, object: Object) -> (f32, f32) {
+        let tile_x = (object.x / self.map.tile_width as f32).floor();
+        let tile_y = (object.y / self.map.tile_height as f32).floor();
+        (tile_x, tile_y)
+    }
+
+    pub fn get_start_coords(&self) -> (String, (f32, f32)) {
+        self.get_object(Self::START_OBJECT)
+            .map(|object| (object.name.clone(), self.get_object_coords(object)))
+            .expect("Expected start object")
+    }
+
+    pub fn get_end_coords(&self) -> (String, (f32, f32)) {
+        self.get_object(Self::END_OBJECT)
+            .map(|object| (object.name.clone(), self.get_object_coords(object)))
+            .expect("Expected end object")
+    }
+
+    pub fn init_physics_world(&self, worlds: &mut HashMap<String, PhysicsWorld>) {
         let Some(layer) = self.map.layers.get(Self::WALLS_LAYER) else {
             return;
         };
@@ -110,14 +122,14 @@ impl Level {
 
 impl Drawable for Level {
     fn draw(&self) {
-        let width = self.map.raw_tiled_map.width as f32;
-        let height = self.map.raw_tiled_map.height as f32;
+        // let width = self.map.raw_tiled_map.width as f32;
+        // let height = self.map.raw_tiled_map.height as f32;
 
-        // Macroquad draws rects with top left as center, but we want the center to be the unit coord.
-        let dest = Rect::new(-width / 2.0 - 0.5, -height / 2.0 - 0.5, width, height);
+        // // Macroquad draws rects with top left as center, but we want the center to be the unit coord.
+        // let dest = Rect::new(-width / 2.0 - 0.5, -height / 2.0 - 0.5, width, height);
 
-        if self.map.contains_layer(Self::MAP_LAYER) {
-            self.map.draw_tiles(Self::MAP_LAYER, dest, None);
-        }
+        // if self.map.contains_layer(Self::MAP_LAYER) {
+        //     self.map.draw_tiles(Self::MAP_LAYER, dest, None);
+        // }
     }
 }

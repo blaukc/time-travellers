@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use rapier2d::math::Vector;
 use rapier2d::pipeline::PhysicsWorld;
 
@@ -26,7 +28,7 @@ impl State {
 pub struct GameState {
     pub level: Level,
     pub player: Player,
-    pub world: PhysicsWorld,
+    pub worlds: HashMap<String, PhysicsWorld>,
 }
 
 impl GameState {
@@ -34,15 +36,15 @@ impl GameState {
         let mut state = Self {
             level: Level::new("test").await,
             player: Player::new().await,
-            world: new_world(),
+            worlds: HashMap::new(),
         };
         state.reset_world();
         state
     }
 
     fn reset_world(&mut self) {
-        self.world = new_world();
-        self.level.init_physics_world(&mut self.world);
+        self.worlds.clear();
+        self.level.init_physics_world(&mut self.worlds);
         self.player.init_physics_world(&mut self.world);
         self.player
             .set_coords(self.level.start_coords, &mut self.world);

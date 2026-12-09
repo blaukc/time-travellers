@@ -1,6 +1,6 @@
 use crate::constants::{CAMERA_TILT_DEGREES, PIXELS_PER_TILE};
 use crate::models::state::{GameState, GameStatus};
-use crate::models::{state::State, traits::Drawable};
+use crate::models::state::State;
 
 use macroquad::prelude::*;
 
@@ -33,7 +33,7 @@ pub fn draw_game(state: &State) {
 
     clear_background(DARKGRAY);
     set_camera(&camera);
-    game_state.level.draw();
+    game_state.level.draw_world(&game_state.current_world);
     player.draw_at(coords);
     set_default_camera();
 }

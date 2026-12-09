@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 
-use rapier2d::math::Vector;
 use rapier2d::pipeline::PhysicsWorld;
 
 use crate::constants::END_TOLERANCE;

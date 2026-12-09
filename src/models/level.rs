@@ -1,19 +1,18 @@
 use std::collections::HashMap;
 
 use macroquad::{
-    file::load_string,
-    math::Rect,
-    texture::{FilterMode, load_texture},
+    color::WHITE,
+    math::{Rect, vec2},
+    texture::{DrawTextureParams, FilterMode, Texture2D, draw_texture_ex, load_texture},
 };
 use rapier2d::prelude::*;
-use tiled::{Layer, Loader, Map, Object, TileLayer, Tileset};
+use tiled::{Layer, Loader, Map, Object, TileLayer};
 
-use crate::models::traits::Drawable;
 use crate::models::vec2f::{Vec2f, vec2f};
 
 pub struct Level {
     map: Map,
-    tileset: Tileset,
+    texture: Texture2D,
 }
 
 impl Level {
@@ -26,15 +25,23 @@ impl Level {
     pub async fn new(name: &str) -> Self {
         let mut loader = Loader::new();
         let map_path = format!("assets/levels/{name}/map.tmx");
-        let tileset_path = format!("assets/levels/{name}/tileset.png");
 
         let map = loader.load_tmx_map(map_path).unwrap();
-        let tileset = loader.load_tsx_tileset(tileset_path).unwrap();
 
-        Self { map, tileset }
+        let image_path = map
+            .tilesets()
+            .iter()
+            .find_map(|tileset| tileset.image.as_ref())
+            .map(|image| image.source.to_string_lossy().into_owned())
+            .expect("level tileset needs an image");
+
+        let texture = load_texture(&image_path).await.unwrap();
+        texture.set_filter(FilterMode::Nearest);
+
+        Self { map, texture }
     }
 
-    fn iter_map_group_layers(&self) -> impl Iterator<Item = Layer> {
+    fn iter_map_group_layers(&self) -> impl Iterator<Item = Layer<'_>> {
         self.map
             .layers()
             .filter(|layer| layer.as_group_layer().is_some())
@@ -56,17 +63,19 @@ impl Level {
             })
     }
 
-    fn get_object(&self, object_name: &str) -> Option<Object<'_>> {
-        self.iter_map_group_layers()
-            .filter_map(|layer| layer.as_group_layer())
-            .find_map(|group| {
-                group
-                    .layers()
-                    .find(|layer| layer.name == Self::OBJECTS_LAYER)?
-                    .as_object_layer()?
-                    .objects()
-                    .find(|object| object.name == object_name)
-            })
+    fn find_object_world(&self, object_name: &str) -> Option<(String, Vec2f)> {
+        self.iter_map_group_layers().find_map(|layer| {
+            let group = layer.as_group_layer()?;
+            let object_layer = group
+                .layers()
+                .find(|child| child.name == Self::OBJECTS_LAYER)?
+                .as_object_layer()?;
+            let object = object_layer
+                .objects()
+                .find(|object| object.name == object_name)?;
+
+            Some((layer.name.clone(), self.get_object_coords(object)))
+        })
     }
 
     fn get_object_coords(&self, object: Object) -> Vec2f {
@@ -76,14 +85,12 @@ impl Level {
     }
 
     pub fn get_start_coords(&self) -> (String, Vec2f) {
-        self.get_object(Self::START_OBJECT)
-            .map(|object| (object.name.clone(), self.get_object_coords(object)))
+        self.find_object_world(Self::START_OBJECT)
             .expect("Expected start object")
     }
 
     pub fn get_end_coords(&self) -> (String, Vec2f) {
-        self.get_object(Self::END_OBJECT)
-            .map(|object| (object.name.clone(), self.get_object_coords(object)))
+        self.find_object_world(Self::END_OBJECT)
             .expect("Expected end object")
     }
 
@@ -124,18 +131,72 @@ impl Level {
             worlds.insert(world_name, world);
         });
     }
-}
 
-impl Drawable for Level {
-    fn draw(&self) {
-        // let width = self.map.raw_tiled_map.width as f32;
-        // let height = self.map.raw_tiled_map.height as f32;
+    fn draw_tile_layer(&self, layer: &TileLayer) {
+        // World units use tile centers on integers, so the map starts half a
+        // tile left and above the first center.
+        let origin = vec2f(
+            -(self.map.width as f32) / 2.0 - 0.5,
+            -(self.map.height as f32) / 2.0 - 0.5,
+        );
 
-        // // Macroquad draws rects with top left as center, but we want the center to be the unit coord.
-        // let dest = Rect::new(-width / 2.0 - 0.5, -height / 2.0 - 0.5, width, height);
+        for y in 0..self.map.height {
+            for x in 0..self.map.width {
+                let Some(tile) = layer.get_tile(x as i32, y as i32) else {
+                    continue;
+                };
 
-        // if self.map.contains_layer(Self::MAP_LAYER) {
-        //     self.map.draw_tiles(Self::MAP_LAYER, dest, None);
-        // }
+                let tileset = tile.get_tileset();
+                let columns = tileset.columns.max(1);
+                let tile_w = tileset.tile_width as f32;
+                let tile_h = tileset.tile_height as f32;
+                let spacing = tileset.spacing as f32;
+                let margin = tileset.margin as f32;
+
+                let col = tile.id() % columns;
+                let row = tile.id() / columns;
+                let source = Rect::new(
+                    margin + col as f32 * (tile_w + spacing),
+                    margin + row as f32 * (tile_h + spacing),
+                    tile_w,
+                    tile_h,
+                );
+
+                let dest = origin + vec2f(x as f32, y as f32);
+                draw_texture_ex(
+                    &self.texture,
+                    dest.x,
+                    dest.y,
+                    WHITE,
+                    DrawTextureParams {
+                        dest_size: Some(vec2(1.0, 1.0)),
+                        source: Some(source),
+                        flip_x: tile.flip_h,
+                        flip_y: tile.flip_v,
+                        ..Default::default()
+                    },
+                );
+            }
+        }
+    }
+
+    pub fn draw_world(&self, world_name: &str) {
+        let Some(group) = self
+            .iter_map_group_layers()
+            .find(|layer| layer.name == world_name)
+            .and_then(|layer| layer.as_group_layer())
+        else {
+            return;
+        };
+
+        let Some(tile_layer) = group
+            .layers()
+            .find(|layer| layer.name == Self::MAP_LAYER)
+            .and_then(|layer| layer.as_tile_layer())
+        else {
+            return;
+        };
+
+        self.draw_tile_layer(&tile_layer);
     }
 }

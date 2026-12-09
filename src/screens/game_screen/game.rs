@@ -1,6 +1,6 @@
 use crate::constants::{CAMERA_TILT_DEGREES, PIXELS_PER_TILE};
-use crate::models::state::{GameState, GameStatus};
 use crate::models::state::State;
+use crate::models::state::{GameState, GameStatus};
 
 use macroquad::prelude::*;
 
@@ -11,6 +11,7 @@ pub fn update_game(state: &mut State) {
     }
 
     let dt = get_frame_time().min(0.05);
+    game_state.change_world();
     game_state.step_physics(dt);
     game_state.check_end_transition();
 }

@@ -1,5 +1,4 @@
-use std::collections::HashMap;
-
+use macroquad::prelude::*;
 use rapier2d::pipeline::PhysicsWorld;
 
 use crate::constants::END_TOLERANCE;
@@ -36,7 +35,7 @@ pub struct GameState {
     pub level: Level,
     pub status: GameStatus,
     pub player: Player,
-    pub worlds: HashMap<String, PhysicsWorld>,
+    pub worlds: Vec<(String, PhysicsWorld)>,
     pub current_world: String,
 }
 
@@ -49,7 +48,7 @@ impl GameState {
             level,
             status: GameStatus::Playing,
             player: Player::new().await,
-            worlds: HashMap::new(),
+            worlds: Vec::new(),
             current_world,
         };
         state.reset_world();
@@ -57,20 +56,24 @@ impl GameState {
     }
 
     pub fn get_world<'a>(
-        worlds: &'a HashMap<String, PhysicsWorld>,
+        worlds: &'a [(String, PhysicsWorld)],
         world_name: &str,
     ) -> &'a PhysicsWorld {
         worlds
-            .get(world_name)
+            .iter()
+            .find(|(name, _)| name == world_name)
+            .map(|(_, world)| world)
             .unwrap_or_else(|| panic!("World {world_name} not found."))
     }
 
     fn get_world_mut<'a>(
-        worlds: &'a mut HashMap<String, PhysicsWorld>,
+        worlds: &'a mut [(String, PhysicsWorld)],
         world_name: &str,
     ) -> &'a mut PhysicsWorld {
         worlds
-            .get_mut(world_name)
+            .iter_mut()
+            .find(|(name, _)| name == world_name)
+            .map(|(_, world)| world)
             .unwrap_or_else(|| panic!("World {world_name} not found."))
     }
 
@@ -80,6 +83,10 @@ impl GameState {
 
         self.player.update(&mut world);
         world.step();
+    }
+
+    pub fn change_world(&mut self) {
+        if is_key_down(KeyCode::Key1) {}
     }
 
     pub fn check_end_transition(&mut self) {

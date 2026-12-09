@@ -20,7 +20,7 @@ pub fn draw_game(state: &State) {
     let game_state = &state.game;
 
     let player = &game_state.player;
-    let current_world = GameState::get_world(&game_state.worlds, &game_state.current_world);
+    let current_world = GameState::get_world(&game_state.worlds, &game_state.current_world_name);
     let coords = player.coords(&current_world);
     let camera = Camera2D {
         target: coords.to_mq(),
@@ -34,7 +34,7 @@ pub fn draw_game(state: &State) {
 
     clear_background(DARKGRAY);
     set_camera(&camera);
-    game_state.level.draw_world(&game_state.current_world);
+    game_state.level.draw_world(&game_state.current_world_name);
     player.draw_at(coords);
     set_default_camera();
 }

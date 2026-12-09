@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use macroquad::{
     color::WHITE,
     math::{Rect, vec2},
@@ -120,14 +122,19 @@ impl Level {
         }
     }
 
-    pub fn init_level_physics(&self, worlds: &mut Vec<(String, PhysicsWorld)>) {
+    pub fn init_level_physics(&self, worlds: &mut HashMap<String, PhysicsWorld>) -> Vec<String> {
+        let mut names = Vec::new();
+
         self.iter_map_group_layers().for_each(|layer| {
             let world_name = layer.name.clone();
             let mut world = PhysicsWorld::new();
             self.init_map_physics(&mut world, &world_name);
 
-            worlds.push((world_name, world));
+            names.push(world_name.clone());
+            worlds.insert(world_name, world);
         });
+
+        names
     }
 
     fn draw_tile_layer(&self, layer: &TileLayer) {

@@ -72,6 +72,27 @@ impl Player {
         self.set_coords(pos, world);
     }
 
+    fn remove_world_physics(&mut self, world: &mut PhysicsWorld) {
+        if let Some(handle) = self.body_handle.take() {
+            let _ = world.remove_body(handle);
+        } else if let Some(handle) = self.collider_handle.take() {
+            let _ = world.remove_collider(handle);
+        }
+
+        self.collider_handle = None;
+    }
+
+    pub fn transfer_world_physics(
+        &mut self,
+        current_world: &mut PhysicsWorld,
+        next_world: &mut PhysicsWorld,
+    ) {
+        let pos = self.coords(current_world);
+
+        self.remove_world_physics(current_world);
+        self.init_world_physics_at(next_world, pos);
+    }
+
     fn update_movement(&mut self, world: &mut PhysicsWorld) {
         let speed = 7.0;
         let Some(handle) = self.body_handle else {

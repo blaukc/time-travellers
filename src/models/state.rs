@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use macroquad::prelude::*;
 use rapier2d::pipeline::PhysicsWorld;
 
@@ -35,50 +37,48 @@ pub struct GameState {
     pub level: Level,
     pub status: GameStatus,
     pub player: Player,
-    pub worlds: Vec<(String, PhysicsWorld)>,
-    pub current_world: String,
+    pub worlds: HashMap<String, PhysicsWorld>,
+    pub world_names: Vec<String>,
+    pub current_world_name: String,
 }
 
 impl GameState {
     pub async fn new() -> Self {
         let level = Level::new("test").await;
-        let (current_world, _) = level.get_start_coords();
+        let (current_world_name, _) = level.get_start_coords();
 
         let mut state = Self {
             level,
             status: GameStatus::Playing,
             player: Player::new().await,
-            worlds: Vec::new(),
-            current_world,
+            worlds: HashMap::new(),
+            world_names: Vec::new(),
+            current_world_name,
         };
         state.reset_world();
         state
     }
 
     pub fn get_world<'a>(
-        worlds: &'a [(String, PhysicsWorld)],
+        worlds: &'a HashMap<String, PhysicsWorld>,
         world_name: &str,
     ) -> &'a PhysicsWorld {
         worlds
-            .iter()
-            .find(|(name, _)| name == world_name)
-            .map(|(_, world)| world)
+            .get(world_name)
             .unwrap_or_else(|| panic!("World {world_name} not found."))
     }
 
     fn get_world_mut<'a>(
-        worlds: &'a mut [(String, PhysicsWorld)],
+        worlds: &'a mut HashMap<String, PhysicsWorld>,
         world_name: &str,
     ) -> &'a mut PhysicsWorld {
         worlds
-            .iter_mut()
-            .find(|(name, _)| name == world_name)
-            .map(|(_, world)| world)
+            .get_mut(world_name)
             .unwrap_or_else(|| panic!("World {world_name} not found."))
     }
 
     pub fn step_physics(&mut self, dt: f32) {
-        let mut world = Self::get_world_mut(&mut self.worlds, &self.current_world);
+        let mut world = Self::get_world_mut(&mut self.worlds, &self.current_world_name);
         world.integration_parameters.dt = dt;
 
         self.player.update(&mut world);
@@ -86,22 +86,52 @@ impl GameState {
     }
 
     pub fn change_world(&mut self) {
-        if is_key_down(KeyCode::Key1) {}
+        let next_index = if is_key_pressed(KeyCode::Key1) {
+            0
+        } else if is_key_pressed(KeyCode::Key2) {
+            1
+        } else if is_key_pressed(KeyCode::Key3) {
+            2
+        } else if is_key_pressed(KeyCode::Key4) {
+            3
+        } else {
+            return;
+        };
+
+        let Some(next_world_name) = self.world_names.get(next_index).cloned() else {
+            return;
+        };
+
+        if next_world_name == self.current_world_name {
+            return;
+        }
+
+        let [Some(current_world), Some(next_world)] = self
+            .worlds
+            .get_disjoint_mut([&self.current_world_name, &next_world_name])
+        else {
+            return;
+        };
+
+        self.player
+            .transfer_world_physics(current_world, next_world);
+        self.current_world_name = next_world_name;
     }
 
     pub fn check_end_transition(&mut self) {
-        let world = Self::get_world_mut(&mut self.worlds, &self.current_world);
+        let world = Self::get_world_mut(&mut self.worlds, &self.current_world_name);
         let (end_world_name, end_pos) = self.level.get_end_coords();
 
         let coords = self.player.coords(world);
-        if (coords - end_pos).length() <= END_TOLERANCE && self.current_world == end_world_name {
+        if (coords - end_pos).length() <= END_TOLERANCE && self.current_world_name == end_world_name
+        {
             self.status = GameStatus::Completed;
         }
     }
 
     fn reset_world(&mut self) {
         self.worlds.clear();
-        self.level.init_level_physics(&mut self.worlds);
+        self.world_names = self.level.init_level_physics(&mut self.worlds);
 
         let (world_name, start_pos) = self.level.get_start_coords();
         let mut start_world = Self::get_world_mut(&mut self.worlds, &world_name);

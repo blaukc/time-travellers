@@ -1,31 +1,26 @@
-use crate::constants::{CAMERA_TILT_DEGREES, END_TOLERANCE, PIXELS_PER_TILE};
-use crate::models::{level::LevelState, state::State, traits::Drawable};
+use crate::constants::{CAMERA_TILT_DEGREES, PIXELS_PER_TILE};
+use crate::models::state::{GameState, GameStatus};
+use crate::models::{state::State, traits::Drawable};
 
 use macroquad::prelude::*;
 
 pub fn update_game(state: &mut State) {
     let game_state = &mut state.game;
-    if game_state.level.state != LevelState::Playing {
+    if game_state.status != GameStatus::Playing {
         return;
     }
 
     let dt = get_frame_time().min(0.05);
-    game_state.world.integration_parameters.dt = dt;
-
-    game_state.player.update(&mut game_state.world);
-    game_state.world.step();
-
-    let coords = game_state.player.coords(&game_state.world);
-    if (coords - game_state.level.end_coords).length() <= END_TOLERANCE {
-        game_state.level.state = LevelState::Completed;
-    }
+    game_state.step_physics(dt);
+    game_state.check_end_transition();
 }
 
 pub fn draw_game(state: &State) {
     let game_state = &state.game;
 
     let player = &game_state.player;
-    let coords = player.coords(&game_state.world);
+    let current_world = GameState::get_world(&game_state.worlds, &game_state.current_world);
+    let coords = player.coords(&current_world);
     let camera = Camera2D {
         target: coords.to_mq(),
         zoom: vec2(

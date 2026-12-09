@@ -51,7 +51,7 @@ impl Player {
         Vec2f::new(center.x, center.y)
     }
 
-    pub fn init_physics_world(&mut self, world: &mut PhysicsWorld) {
+    pub fn init_world_physics_at(&mut self, world: &mut PhysicsWorld, pos: Vec2f) {
         let body = RigidBodyBuilder::dynamic()
             .translation(Vec2f::ZERO.to_rapier())
             .lock_rotations()
@@ -68,6 +68,8 @@ impl Player {
 
         self.body_handle = Some(body_handle);
         self.collider_handle = Some(collider_handle);
+
+        self.set_coords(pos, world);
     }
 
     fn update_movement(&mut self, world: &mut PhysicsWorld) {

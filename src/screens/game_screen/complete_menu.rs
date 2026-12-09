@@ -1,14 +1,11 @@
 use macroquad::prelude::*;
 
-use crate::models::{
-    level::LevelState,
-    state::{Screen, State},
-};
+use crate::models::state::{GameStatus, Screen, State};
 
 mod buttons;
 
 pub fn update_complete_menu(state: &mut State) {
-    if state.game.level.state != LevelState::Completed {
+    if state.game.status != GameStatus::Completed {
         return;
     }
 
@@ -21,7 +18,7 @@ pub fn update_complete_menu(state: &mut State) {
 }
 
 pub fn draw_complete_menu(state: &State) {
-    if state.game.level.state != LevelState::Completed {
+    if state.game.status != GameStatus::Completed {
         return;
     }
 

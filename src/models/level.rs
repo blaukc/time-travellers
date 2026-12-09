@@ -6,17 +6,10 @@ use macroquad::{
     texture::{FilterMode, load_texture},
 };
 use rapier2d::prelude::*;
-use tiled::{GroupLayer, Layer, Loader, Map, Object, Tileset};
+use tiled::{Layer, Loader, Map, Object, TileLayer, Tileset};
 
 use crate::models::traits::Drawable;
 use crate::models::vec2f::{Vec2f, vec2f};
-
-#[derive(PartialEq, Eq, Clone, Copy, Debug)]
-pub enum LevelState {
-    Playing,
-    Paused,
-    Completed,
-}
 
 pub struct Level {
     map: Map,
@@ -47,10 +40,20 @@ impl Level {
             .filter(|layer| layer.as_group_layer().is_some())
     }
 
-    pub fn list_timelines(&self) -> Vec<String> {
+    fn map_center_offset(&self) -> Vec2f {
+        vec2f(self.map.width as f32 / 2.0, self.map.height as f32 / 2.0)
+    }
+
+    fn get_map_layer(&self, group_name: &str) -> Option<TileLayer<'_>> {
         self.iter_map_group_layers()
-            .map(|layer| layer.name.clone())
-            .collect()
+            .filter(|layer| layer.name == group_name)
+            .filter_map(|layer| layer.as_group_layer())
+            .find_map(|group| {
+                group
+                    .layers()
+                    .find(|layer| layer.name == Self::WALLS_LAYER)?
+                    .as_tile_layer()
+            })
     }
 
     fn get_object(&self, object_name: &str) -> Option<Object<'_>> {
@@ -66,44 +69,25 @@ impl Level {
             })
     }
 
-    fn get_object_coords(&self, object: Object) -> (f32, f32) {
+    fn get_object_coords(&self, object: Object) -> Vec2f {
         let tile_x = (object.x / self.map.tile_width as f32).floor();
         let tile_y = (object.y / self.map.tile_height as f32).floor();
-        (tile_x, tile_y)
+        vec2f(tile_x, tile_y) - self.map_center_offset()
     }
 
-    pub fn get_start_coords(&self) -> (String, (f32, f32)) {
+    pub fn get_start_coords(&self) -> (String, Vec2f) {
         self.get_object(Self::START_OBJECT)
             .map(|object| (object.name.clone(), self.get_object_coords(object)))
             .expect("Expected start object")
     }
 
-    pub fn get_end_coords(&self) -> (String, (f32, f32)) {
+    pub fn get_end_coords(&self) -> (String, Vec2f) {
         self.get_object(Self::END_OBJECT)
             .map(|object| (object.name.clone(), self.get_object_coords(object)))
             .expect("Expected end object")
     }
 
-    pub fn init_physics_world(&self, worlds: &mut HashMap<String, PhysicsWorld>) {
-        let Some(layer) = self.map.layers.get(Self::WALLS_LAYER) else {
-            return;
-        };
-
-        let half_w = layer.width as f32 / 2.0;
-        let half_h = layer.height as f32 / 2.0;
-
-        for (index, tile) in layer.data.iter().enumerate() {
-            if tile.is_none() {
-                continue;
-            }
-
-            let col = (index % layer.width as usize) as f32;
-            let row = (index / layer.width as usize) as f32;
-            Self::add_wall_tile(world, vec2f(col - half_w, row - half_h));
-        }
-    }
-
-    fn add_wall_tile(world: &mut PhysicsWorld, pos: Vec2f) {
+    fn add_wall_physics(&self, world: &mut PhysicsWorld, pos: Vec2f) {
         let body = RigidBodyBuilder::fixed()
             .translation(pos.to_rapier())
             .build();
@@ -115,8 +99,30 @@ impl Level {
             .insert_with_parent(collider, body_handle, &mut world.bodies);
     }
 
-    pub fn reset(&mut self) {
-        self.state = LevelState::Playing;
+    fn init_map_physics(&self, world: &mut PhysicsWorld, world_name: &str) {
+        world.gravity = Vector::ZERO;
+        let Some(TileLayer::Finite(map_layer)) = self.get_map_layer(&world_name) else {
+            return;
+        };
+        let center = self.map_center_offset();
+
+        for y in 0..self.map.height {
+            for x in 0..self.map.width {
+                if map_layer.get_tile(x as i32, y as i32).is_some() {
+                    self.add_wall_physics(world, vec2f(x as f32, y as f32) - center);
+                }
+            }
+        }
+    }
+
+    pub fn init_level_physics(&self, worlds: &mut HashMap<String, PhysicsWorld>) {
+        self.iter_map_group_layers().for_each(|layer| {
+            let world_name = layer.name.clone();
+            let mut world = PhysicsWorld::new();
+            self.init_map_physics(&mut world, &world_name);
+
+            worlds.insert(world_name, world);
+        });
     }
 }
 

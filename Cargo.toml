@@ -6,4 +6,4 @@ edition = "2024"
 [dependencies]
 macroquad = "0.4.16"
 rapier2d = "0.36.1"
-tiled = "0.16.1"
+tiled = { version = "0.16.1", default-features = false }

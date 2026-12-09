@@ -1,7 +1,10 @@
 use std::collections::HashMap;
+use std::io::Cursor;
+use std::path::Path;
 
 use macroquad::{
     color::WHITE,
+    file::load_string,
     math::{Rect, vec2},
     texture::{DrawTextureParams, FilterMode, Texture2D, draw_texture_ex, load_texture},
 };
@@ -23,10 +26,20 @@ impl Level {
     const END_OBJECT: &str = "end";
 
     pub async fn new(name: &str) -> Self {
-        let mut loader = Loader::new();
         let map_path = format!("assets/levels/{name}/map.tmx");
+        let map_bytes = load_string(&map_path).await.unwrap().into_bytes();
 
-        let map = loader.load_tmx_map(map_path).unwrap();
+        let reader_path = map_path.clone();
+        let mut loader =
+            Loader::with_reader(move |path: &Path| -> std::io::Result<Cursor<Vec<u8>>> {
+                if path == Path::new(&reader_path) {
+                    Ok(Cursor::new(map_bytes.clone()))
+                } else {
+                    Err(std::io::ErrorKind::NotFound.into())
+                }
+            });
+
+        let map = loader.load_tmx_map(&map_path).unwrap();
 
         let image_path = map
             .tilesets()

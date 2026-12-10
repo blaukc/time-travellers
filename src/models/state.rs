@@ -40,6 +40,8 @@ pub struct GameState {
     pub worlds: HashMap<String, PhysicsWorld>,
     pub world_names: Vec<String>,
     pub current_world_name: String,
+
+    pub show_debug: bool,
 }
 
 impl GameState {
@@ -54,6 +56,7 @@ impl GameState {
             worlds: HashMap::new(),
             world_names: Vec::new(),
             current_world_name,
+            show_debug: false,
         };
         state.reset_world();
         state

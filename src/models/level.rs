@@ -9,7 +9,7 @@ use macroquad::{
     texture::{DrawTextureParams, FilterMode, Texture2D, draw_texture_ex, load_texture},
 };
 use rapier2d::prelude::*;
-use tiled::{Layer, Loader, Map, Object, TileLayer};
+use tiled::{Layer, LayerTile, Loader, Map, Object, TileLayer};
 
 use crate::models::vec2f::{Vec2f, vec2f};
 
@@ -150,71 +150,72 @@ impl Level {
         names
     }
 
-    fn draw_tile_layer(&self, layer: &TileLayer) {
-        // World units use tile centers on integers, so the map starts half a
-        // tile left and above the first center.
-        let origin = vec2f(
-            -(self.map.width as f32) / 2.0 - 0.5,
-            -(self.map.height as f32) / 2.0 - 0.5,
+    fn world_map_layer(&self, world_name: &str) -> Option<TileLayer<'_>> {
+        self.iter_map_group_layers()
+            .find(|layer| layer.name == world_name)
+            .and_then(|layer| layer.as_group_layer())
+            .and_then(|group| {
+                group
+                    .layers()
+                    .find(|layer| layer.name == Self::MAP_LAYER)
+                    .and_then(|layer| layer.as_tile_layer())
+            })
+    }
+
+    fn draw_tile(&self, tile: &LayerTile, dest: Rect) {
+        let tileset = tile.get_tileset();
+        let columns = tileset.columns.max(1);
+        let tile_w = tileset.tile_width as f32;
+        let tile_h = tileset.tile_height as f32;
+        let spacing = tileset.spacing as f32;
+        let margin = tileset.margin as f32;
+
+        let col = tile.id() % columns;
+        let row = tile.id() / columns;
+        let source = Rect::new(
+            margin + col as f32 * (tile_w + spacing),
+            margin + row as f32 * (tile_h + spacing),
+            tile_w,
+            tile_h,
         );
 
+        draw_texture_ex(
+            &self.texture,
+            dest.x,
+            dest.y,
+            WHITE,
+            DrawTextureParams {
+                dest_size: Some(vec2(dest.w, dest.h)),
+                source: Some(source),
+                flip_x: tile.flip_h,
+                flip_y: tile.flip_v,
+                ..Default::default()
+            },
+        );
+    }
+
+    fn draw_tile_layer(&self, layer: &TileLayer, origin: Vec2f, tile_size: f32) {
         for y in 0..self.map.height {
             for x in 0..self.map.width {
                 let Some(tile) = layer.get_tile(x as i32, y as i32) else {
                     continue;
                 };
 
-                let tileset = tile.get_tileset();
-                let columns = tileset.columns.max(1);
-                let tile_w = tileset.tile_width as f32;
-                let tile_h = tileset.tile_height as f32;
-                let spacing = tileset.spacing as f32;
-                let margin = tileset.margin as f32;
-
-                let col = tile.id() % columns;
-                let row = tile.id() / columns;
-                let source = Rect::new(
-                    margin + col as f32 * (tile_w + spacing),
-                    margin + row as f32 * (tile_h + spacing),
-                    tile_w,
-                    tile_h,
-                );
-
-                let dest = origin + vec2f(x as f32, y as f32);
-                draw_texture_ex(
-                    &self.texture,
-                    dest.x,
-                    dest.y,
-                    WHITE,
-                    DrawTextureParams {
-                        dest_size: Some(vec2(1.0, 1.0)),
-                        source: Some(source),
-                        flip_x: tile.flip_h,
-                        flip_y: tile.flip_v,
-                        ..Default::default()
-                    },
-                );
+                let dest = origin + vec2f(x as f32 * tile_size, y as f32 * tile_size);
+                self.draw_tile(&tile, Rect::new(dest.x, dest.y, tile_size, tile_size));
             }
         }
     }
 
     pub fn draw_world(&self, world_name: &str) {
-        let Some(group) = self
-            .iter_map_group_layers()
-            .find(|layer| layer.name == world_name)
-            .and_then(|layer| layer.as_group_layer())
-        else {
+        let Some(tile_layer) = self.world_map_layer(world_name) else {
             return;
         };
 
-        let Some(tile_layer) = group
-            .layers()
-            .find(|layer| layer.name == Self::MAP_LAYER)
-            .and_then(|layer| layer.as_tile_layer())
-        else {
-            return;
-        };
-
-        self.draw_tile_layer(&tile_layer);
+        let origin = vec2f(
+            -(self.map.width as f32) / 2.0 - 0.5,
+            -(self.map.height as f32) / 2.0 - 0.5,
+        );
+        self.draw_tile_layer(&tile_layer, origin, 1.0);
     }
 }

@@ -1,5 +1,7 @@
 use macroquad::prelude::*;
 
+use crate::constants::{SCREEN_HEIGHT, SCREEN_WIDTH};
+
 mod constants;
 mod models;
 mod screens;
@@ -7,8 +9,8 @@ mod screens;
 fn window_conf() -> Conf {
     Conf {
         window_title: "Time Travellers".to_owned(),
-        window_width: 1600,
-        window_height: 900,
+        window_width: SCREEN_WIDTH as i32,
+        window_height: SCREEN_HEIGHT as i32,
         window_resizable: true,
         fullscreen: false,
         ..Default::default()

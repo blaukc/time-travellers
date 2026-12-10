@@ -1,5 +1,4 @@
 use macroquad::experimental::animation::{AnimatedSprite, Animation, AnimationFrame};
-use macroquad::math::Vec2 as MqVec2;
 use macroquad::prelude::*;
 use rapier2d::math::Vec2 as RapierVec2;
 use rapier2d::prelude::*;
@@ -151,13 +150,17 @@ impl Player {
             0.0,
             Color::new(0.0, 0.0, 0.0, 0.35),
         );
+
+        let width = self.sprite.frame_width();
+        let height = self.sprite.frame_height();
+
         draw_texture_ex(
             &self.sprite.texture,
-            pos.x - self.sprite.frame_width() / 2.0,
-            pos.y - self.sprite.frame_height(),
+            pos.x - width / 2.0,
+            pos.y - height,
             WHITE,
             DrawTextureParams {
-                dest_size: Some(self.sprite.frame_dest_size()),
+                dest_size: Some(vec2(width, height)),
                 source: Some(self.sprite.frame().source_rect),
                 flip_x: self.sprite.direction == SpriteDirection::Left,
                 ..Default::default()
@@ -237,9 +240,5 @@ impl Sprite {
 
     pub fn frame_height(&self) -> f32 {
         self.frame().source_rect.h / PIXELS_PER_TILE
-    }
-
-    pub fn frame_dest_size(&self) -> MqVec2 {
-        self.frame().dest_size / PIXELS_PER_TILE
     }
 }

@@ -7,13 +7,54 @@ use macroquad::prelude::*;
 pub const WATCH_WIDTH: f32 = 320.0;
 const WATCH_FACE_RADIUS: f32 = 120.0;
 const WATCH_FACE_DIAMETER: f32 = WATCH_FACE_RADIUS * 2.0;
-const WATCH_FACE_MARGIN: f32 = 55.0;
+const WATCH_FACE_MARGIN: f32 = 60.0;
+const WATCH_HEADER_SPACE: f32 = 18.0;
+const WATCH_FOOTER_SPACE: f32 = 34.0;
 const WATCH_BG: Color = Color::new(0.06, 0.07, 0.09, 1.0);
 const MAX_TIMELINES: usize = 3;
 
 fn draw_watch_background(watch_panel_x: f32) {
     let panel_height = screen_height();
     draw_rectangle(watch_panel_x, 0.0, WATCH_WIDTH, panel_height, WATCH_BG);
+}
+
+fn draw_corner_masks(center_x: f32, center_y: f32) {
+    // Cover the four corners of the square face, leaving the circle visible.
+    // Each mask stays inside the square, so nothing spills over the panel.
+    let radius = WATCH_FACE_RADIUS;
+    let segments = 16;
+    let corners = [
+        ((radius, -radius), -std::f32::consts::FRAC_PI_2, 0.0),
+        ((radius, radius), 0.0, std::f32::consts::FRAC_PI_2),
+        (
+            (-radius, radius),
+            std::f32::consts::FRAC_PI_2,
+            std::f32::consts::PI,
+        ),
+        (
+            (-radius, -radius),
+            std::f32::consts::PI,
+            1.5 * std::f32::consts::PI,
+        ),
+    ];
+
+    for ((offset_x, offset_y), start, end) in corners {
+        let corner = vec2(center_x + offset_x, center_y + offset_y);
+        let mut prev = vec2(
+            center_x + radius * start.cos(),
+            center_y + radius * start.sin(),
+        );
+
+        for i in 1..=segments {
+            let angle = start + (end - start) * i as f32 / segments as f32;
+            let next = vec2(
+                center_x + radius * angle.cos(),
+                center_y + radius * angle.sin(),
+            );
+            draw_triangle(corner, prev, next, WATCH_BG);
+            prev = next;
+        }
+    }
 }
 
 fn draw_watch_face(
@@ -63,29 +104,14 @@ fn draw_watch_face(
     game_state.player.draw_at(player_coords);
     set_default_camera();
 
-    // Cover the square corners so the face reads as a circle.
-    let corner_thickness = WATCH_FACE_RADIUS * (std::f32::consts::SQRT_2 - 1.0);
-    draw_arc(
-        center_x,
-        center_y,
-        96,
-        WATCH_FACE_RADIUS,
-        0.0,
-        corner_thickness,
-        360.0,
-        WATCH_BG,
-    );
+    draw_corner_masks(center_x, center_y);
     draw_circle_lines(center_x, center_y, WATCH_FACE_RADIUS, 2.0, GRAY);
 }
 
-fn draw_watch_text(name: &str, is_current: bool, center_x: f32, center_y: f32) {
-    let label = if is_current {
-        format!("Timeline {name} (here)")
-    } else {
-        format!("Timeline {name}")
-    };
-    let color = if is_current { LIGHTGRAY } else { GRAY };
-    let text_size = 16;
+fn draw_watch_header(name: &str, center_x: f32, center_y: f32) {
+    let label = format!("Timeline {name}");
+    let color = LIGHTGRAY;
+    let text_size = 20;
     let text = measure_text(&label, None, text_size, 1.0);
     draw_text(
         &label,
@@ -93,6 +119,35 @@ fn draw_watch_text(name: &str, is_current: bool, center_x: f32, center_y: f32) {
         center_y - WATCH_FACE_RADIUS - 6.0,
         text_size as f32,
         color,
+    );
+}
+
+fn draw_watch_footer(center_x: f32, face_bottom: f32, is_active: bool) {
+    let text_size = 16;
+
+    let transfer = "Transferrable: Yes";
+    let transfer_text = measure_text(transfer, None, text_size, 1.0);
+    draw_text(
+        transfer,
+        center_x - transfer_text.width / 2.0,
+        face_bottom + 14.0,
+        text_size as f32,
+        GREEN,
+    );
+
+    let active_label = if is_active {
+        "Active: Yes"
+    } else {
+        "Active: No"
+    };
+    let active_color = if is_active { GREEN } else { RED };
+    let active_text = measure_text(active_label, None, text_size, 1.0);
+    draw_text(
+        active_label,
+        center_x - active_text.width / 2.0,
+        face_bottom + 28.0,
+        text_size as f32,
+        active_color,
     );
 }
 
@@ -107,17 +162,19 @@ pub fn draw_watch(game_state: &GameState) {
     }
 
     let center_x = watch_panel_x + WATCH_WIDTH / 2.0;
-    let total_watch_face_height = WATCH_FACE_DIAMETER * countf + WATCH_FACE_MARGIN * (countf - 1.0);
-    let first_watch_face_y = screen_height() / 2.0 - total_watch_face_height / 2.0;
+    let block_height = WATCH_HEADER_SPACE
+        + WATCH_FACE_DIAMETER * countf
+        + WATCH_FACE_MARGIN * (countf - 1.0)
+        + WATCH_FOOTER_SPACE;
+    let block_top = (screen_height() - block_height) / 2.0;
+    let first_watch_face_y = block_top + WATCH_HEADER_SPACE + WATCH_FACE_RADIUS;
 
     let current_world = GameState::get_world(&game_state.worlds, &game_state.current_world_name);
     let player_coords = game_state.player.coords(current_world);
 
     for i in 0..count {
         let name = &game_state.world_names[i];
-        let center_y = first_watch_face_y
-            + WATCH_FACE_RADIUS
-            + (WATCH_FACE_DIAMETER + WATCH_FACE_MARGIN) * i as f32;
+        let center_y = first_watch_face_y + (WATCH_FACE_DIAMETER + WATCH_FACE_MARGIN) * i as f32;
         let is_current = name == &game_state.current_world_name;
 
         draw_watch_face(
@@ -129,6 +186,7 @@ pub fn draw_watch(game_state: &GameState) {
             center_y,
         );
 
-        draw_watch_text(name, is_current, center_x, center_y);
+        draw_watch_header(name, center_x, center_y);
+        draw_watch_footer(center_x, center_y + WATCH_FACE_RADIUS, is_current);
     }
 }

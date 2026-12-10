@@ -107,6 +107,17 @@ impl Level {
             .expect("Expected end object")
     }
 
+    pub fn is_coord_wall(&self, group_name: &str, coord: Vec2f) -> bool {
+        let Some(map_layer) = self.get_map_layer(&group_name) else {
+            return true;
+        };
+        let tiled_coords = coord + self.map_center_offset();
+
+        map_layer
+            .get_tile(tiled_coords.x.floor() as i32, tiled_coords.y.floor() as i32)
+            .is_some()
+    }
+
     fn add_wall_physics(&self, world: &mut PhysicsWorld, pos: Vec2f) {
         let body = RigidBodyBuilder::fixed()
             .translation(pos.to_rapier())

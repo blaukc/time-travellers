@@ -85,6 +85,17 @@ impl GameState {
         world.step();
     }
 
+    pub fn can_change_world(&self, world_name: &str) -> bool {
+        if world_name == self.current_world_name {
+            return false;
+        }
+
+        let world = Self::get_world(&self.worlds, &self.current_world_name);
+        !self
+            .level
+            .is_coord_wall(world_name, self.player.coords(world))
+    }
+
     pub fn change_world(&mut self) {
         let next_index = if is_key_pressed(KeyCode::Key1) {
             0

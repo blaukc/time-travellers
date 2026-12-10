@@ -122,17 +122,22 @@ fn draw_watch_header(name: &str, center_x: f32, center_y: f32) {
     );
 }
 
-fn draw_watch_footer(center_x: f32, face_bottom: f32, is_active: bool) {
+fn draw_watch_footer(center_x: f32, face_bottom: f32, is_active: bool, is_transferrable: bool) {
     let text_size = 16;
 
-    let transfer = "Transferrable: Yes";
-    let transfer_text = measure_text(transfer, None, text_size, 1.0);
+    let transfer_label = if is_transferrable {
+        "Transferrable: Yes"
+    } else {
+        "Transferrable: No"
+    };
+    let transfer_color = if is_transferrable { GREEN } else { RED };
+    let transfer_text = measure_text(transfer_label, None, text_size, 1.0);
     draw_text(
-        transfer,
+        transfer_label,
         center_x - transfer_text.width / 2.0,
         face_bottom + 14.0,
         text_size as f32,
-        GREEN,
+        transfer_color,
     );
 
     let active_label = if is_active {
@@ -173,20 +178,25 @@ pub fn draw_watch(game_state: &GameState) {
     let player_coords = game_state.player.coords(current_world);
 
     for i in 0..count {
-        let name = &game_state.world_names[i];
+        let world_name = &game_state.world_names[i];
         let center_y = first_watch_face_y + (WATCH_FACE_DIAMETER + WATCH_FACE_MARGIN) * i as f32;
-        let is_current = name == &game_state.current_world_name;
+        let is_current = world_name == &game_state.current_world_name;
 
         draw_watch_face(
             game_state,
             player_coords,
-            name,
+            world_name,
             is_current,
             center_x,
             center_y,
         );
 
-        draw_watch_header(name, center_x, center_y);
-        draw_watch_footer(center_x, center_y + WATCH_FACE_RADIUS, is_current);
+        draw_watch_header(world_name, center_x, center_y);
+        draw_watch_footer(
+            center_x,
+            center_y + WATCH_FACE_RADIUS,
+            is_current,
+            game_state.can_change_world(world_name),
+        );
     }
 }

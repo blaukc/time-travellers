@@ -114,7 +114,7 @@ impl Level {
         let tiled_coords = coord + self.map_center_offset();
 
         map_layer
-            .get_tile(tiled_coords.x.floor() as i32, tiled_coords.y.floor() as i32)
+            .get_tile(tiled_coords.x.round() as i32, tiled_coords.y.round() as i32)
             .is_some()
     }
 

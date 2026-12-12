@@ -12,10 +12,7 @@ pub fn update_game(state: &mut State) {
         return;
     }
 
-    let dt = get_frame_time().min(0.05);
-    game_state.change_world();
-    game_state.step_physics(dt);
-    game_state.check_end_transition();
+    game_state.update_player();
 }
 
 pub fn draw_game(state: &State) {

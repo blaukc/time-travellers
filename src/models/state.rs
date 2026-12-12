@@ -80,7 +80,7 @@ impl GameState {
             .unwrap_or_else(|| panic!("World {world_name} not found."))
     }
 
-    pub fn step_physics(&mut self, dt: f32) {
+    fn step_physics(&mut self, dt: f32) {
         let mut world = Self::get_world_mut(&mut self.worlds, &self.current_world_name);
         world.integration_parameters.dt = dt;
 
@@ -99,15 +99,13 @@ impl GameState {
             .is_coord_wall(world_name, self.player.coords(world))
     }
 
-    pub fn change_world(&mut self) {
+    fn change_world(&mut self) {
         let next_index = if is_key_pressed(KeyCode::Key1) {
             0
         } else if is_key_pressed(KeyCode::Key2) {
             1
         } else if is_key_pressed(KeyCode::Key3) {
             2
-        } else if is_key_pressed(KeyCode::Key4) {
-            3
         } else {
             return;
         };
@@ -116,7 +114,7 @@ impl GameState {
             return;
         };
 
-        if next_world_name == self.current_world_name {
+        if next_world_name == self.current_world_name || !self.can_change_world(&next_world_name) {
             return;
         }
 
@@ -132,7 +130,7 @@ impl GameState {
         self.current_world_name = next_world_name;
     }
 
-    pub fn check_end_transition(&mut self) {
+    fn check_end_transition(&mut self) {
         let world = Self::get_world_mut(&mut self.worlds, &self.current_world_name);
         let (end_world_name, end_pos) = self.level.get_end_coords();
 
@@ -141,6 +139,14 @@ impl GameState {
         {
             self.status = GameStatus::Completed;
         }
+    }
+
+    pub fn update_player(&mut self) {
+        let dt = get_frame_time().min(0.05);
+
+        self.change_world();
+        self.step_physics(dt);
+        self.check_end_transition();
     }
 
     fn reset_world(&mut self) {
